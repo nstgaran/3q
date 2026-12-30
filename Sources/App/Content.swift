@@ -34,6 +34,18 @@ final class GameContent {
     init(bundle: Bundle = .main) throws {
         guard let root = bundle.url(forResource: "GameContent", withExtension: nil) else { throw WireError.invalid("Thiếu bộ tài nguyên game.") }
         self.root = root
+        let requiredResources = [
+            "scenes/GameEnter.ccbi.json",
+            "scenes/MainMenu.ccbi.json",
+            "scenes/MainMenubuildingCCB.ccbi.json",
+            "textures/index.json",
+            "assets/MainMoveNode/Move0.8089"
+        ]
+        for resource in requiredResources {
+            guard FileManager.default.fileExists(atPath: root.appendingPathComponent(resource).path) else {
+                throw WireError.invalid("Thiếu tài nguyên giao diện: \(resource)")
+            }
+        }
         let manifest = try JSONDecoder().decode(ContentManifest.self, from: Data(contentsOf: root.appendingPathComponent("manifest.json")))
         let catalogData = try Data(contentsOf: root.appendingPathComponent("catalog.json"))
         guard manifest.contentVersion == "1.1.10", manifest.sourceAPK == "2e26ed22639df2a7311a466d1bf65d050fa9a6cefb7cc8c6c89e4ae816289825", Self.hash(catalogData) == manifest.catalogSHA256 else { throw WireError.invalid("Bộ tài nguyên không khớp phiên bản.") }

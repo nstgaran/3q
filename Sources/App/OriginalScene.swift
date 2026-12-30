@@ -1,6 +1,7 @@
 import Foundation
 import SpriteKit
 import UIKit
+import CoreText
 
 private enum CCBValue: Decodable {
     case number(Double), string(String), array([CCBValue])
@@ -10,7 +11,13 @@ private enum CCBValue: Decodable {
         else if let s = try? c.decode(String.self) { self = .string(s) }
         else { self = .array(try c.decode([CCBValue].self)) }
     }
-    var number: CGFloat { if case let .number(n) = self { return CGFloat(n) }; return 0 }
+    var number: CGFloat {
+        switch self {
+        case let .number(value): return CGFloat(value)
+        case let .array(values): return values.first?.number ?? 0
+        case .string: return 0
+        }
+    }
     var string: String { if case let .string(s) = self { return s }; return "" }
     var values: [CCBValue] { if case let .array(a) = self { return a }; return [] }
 }
@@ -21,7 +28,12 @@ private struct CCBAnimation: Decodable { let id: Int; let properties: [CCBTrack]
 private struct CCBNode: Decodable {
     let cls: String; let binding: String; let props: [CCBProperty]; let animations: [CCBAnimation]; let children: [CCBNode]
     func value(_ name: String) -> CCBValue? { props.last { $0.name == name }?.value }
-    func numbers(_ name: String, _ fallback: [CGFloat]) -> [CGFloat] { value(name)?.values.map(\.number) ?? fallback }
+    func numbers(_ name: String, _ fallback: [CGFloat]) -> [CGFloat] {
+        guard let property = value(name) else { return fallback }
+        if case let .array(values) = property { return values.map(\.number) }
+        if name == "scale", case let .number(value) = property { return [CGFloat(value), CGFloat(value), 0] }
+        return fallback
+    }
     func number(_ name: String, _ fallback: CGFloat) -> CGFloat { value(name)?.number ?? fallback }
 }
 private struct CCBDocument: Decodable {
@@ -34,7 +46,17 @@ private struct CCBDocument: Decodable {
     let content: GameContent
     private var sheets: [String: [String: Any]] = [:]
     private let cache = NSCache<NSString, UIImage>()
+    private var registeredFonts: [String: String] = [:]
     init(_ content: GameContent) { self.content = content; cache.totalCostLimit = 48 * 1024 * 1024 }
+    func fontName(_ path: String) -> String {
+        if let name = registeredFonts[path] { return name }
+        guard !path.hasPrefix("/"), !path.split(separator: "/").contains(".."),
+              let provider = CGDataProvider(url: content.root.appendingPathComponent("assets/" + path) as CFURL),
+              let font = CGFont(provider), let name = font.postScriptName as String? else { return "ArialMT" }
+        CTFontManagerRegisterGraphicsFont(font, nil)
+        registeredFonts[path] = name
+        return name
+    }
     func plist(_ name: String) -> [String: Any]? {
         guard !name.hasPrefix("/"), !name.split(separator: "/").contains("..") else { return nil }
         if let stored = sheets[name] { return stored }
@@ -129,17 +151,32 @@ private struct CCBDocument: Decodable {
         switch type { case 1: return CGPoint(x: x, y: parent.height - y); case 2: return CGPoint(x: parent.width - x, y: parent.height - y); case 3: return CGPoint(x: parent.width - x, y: y); case 4: return CGPoint(x: parent.width * x / 100, y: parent.height * y / 100); default: return CGPoint(x: x, y: y) }
     }
     private func build(_ spec: CCBNode, container: CGSize, document: CCBDocument, stack: Set<String>) -> SKNode {
-        let node = SKNode(); let localSize = size(spec.numbers("contentSize", [0, 0, 0]), parent: container)
+        let node = SKNode()
+        let localSize = size(spec.numbers("preferedSize", spec.numbers("contentSize", [0, 0, 0])), parent: container)
+        node.userData = ["contentWidth": localSize.width, "contentHeight": localSize.height]
         node.position = point(spec.numbers("position", [0, 0, 0]), parent: container)
         let scale = spec.numbers("scale", [1, 1, 0]); node.xScale = scale[0]; node.yScale = scale[1]
         node.zRotation = -spec.number("rotation", 0) * .pi / 180; node.alpha = spec.number("opacity", 255) / 255; node.isHidden = spec.number("visible", 1) == 0
         if !spec.binding.isEmpty { node.name = spec.binding; bindings[spec.binding] = node }
-        let origin = SKNode(); node.addChild(origin)
+        let origin = SKNode(); origin.name = "ccbContent"; node.addChild(origin)
         let anchor = spec.numbers("anchorPoint", [0.5, 0.5])
         if spec.number("ignoreAnchorPointForPosition", 0) == 0 { origin.position = CGPoint(x: -localSize.width * anchor[0], y: -localSize.height * anchor[1]) }
-        let frame = spec.value("displayFrame")?.values ?? spec.value("normalSpriteFrame")?.values
+        let frame = spec.value("displayFrame")?.values ?? spec.value("normalSpriteFrame")?.values ?? spec.value("spriteFrame")?.values
         if let frame, frame.count == 2, let texture = sprites.texture(sheet: frame[0].string, frame: frame[1].string) {
             let art = SKSpriteNode(texture: texture); art.anchorPoint = CGPoint(x: anchor[0], y: anchor[1]); art.name = "art"
+            if spec.cls == "CCScale9Sprite", localSize.width > 0, localSize.height > 0 {
+                let textureSize = texture.size()
+                let left = spec.number("insetLeft", 0)
+                let right = spec.number("insetRight", 0)
+                let top = spec.number("insetTop", 0)
+                let bottom = spec.number("insetBottom", 0)
+                if textureSize.width > left + right, textureSize.height > top + bottom {
+                    art.centerRect = CGRect(x: left / textureSize.width, y: bottom / textureSize.height,
+                                            width: (textureSize.width - left - right) / textureSize.width,
+                                            height: (textureSize.height - top - bottom) / textureSize.height)
+                }
+                art.size = localSize
+            }
             let rgb = spec.numbers("color", [255, 255, 255])
             if rgb.count == 3, rgb != [255, 255, 255] {
                 art.shader = SKShader(source: "void main() { gl_FragColor = texture2D(u_texture, v_tex_coord) * vec4(tint, 1.0); }", uniforms: [SKUniform(name: "tint", vectorFloat3: SIMD3<Float>(Float(rgb[0] / 255), Float(rgb[1] / 255), Float(rgb[2] / 255)))])
@@ -148,13 +185,14 @@ private struct CCBDocument: Decodable {
             node.addChild(art)
         }
         if spec.cls.contains("Label") {
-            let label = SKLabelNode(fontNamed: "Arial-BoldMT"); label.text = spec.value("string")?.string ?? spec.value("title")?.string ?? ""
+            let fontPath = spec.value("fontName")?.string ?? ""
+            let label = SKLabelNode(fontNamed: sprites.fontName(fontPath)); label.text = spec.value("string")?.string ?? spec.value("title")?.string ?? ""
             label.fontSize = spec.number("fontSize", 20); label.verticalAlignmentMode = .center
             let rgb = spec.numbers("color", [255, 255, 255]); if rgb.count == 3 { label.fontColor = UIColor(red: rgb[0] / 255, green: rgb[1] / 255, blue: rgb[2] / 255, alpha: 1) }
             let alignment = Int(spec.number("horizontalAlignment", 1)); label.horizontalAlignmentMode = alignment == 0 ? .left : alignment == 2 ? .right : .center
             label.name = "text"; node.addChild(label)
         }
-        if let callback = spec.value("block")?.values.first?.string ?? spec.value("ccControl")?.values.first?.string, !callback.isEmpty { node.userData = ["callback": callback] }
+        if let callback = spec.value("block")?.values.first?.string ?? spec.value("ccControl")?.values.first?.string, !callback.isEmpty { node.userData?["callback"] = callback }
         if let file = spec.value("ccbFile")?.string, !file.isEmpty { _ = load(file, into: origin, container: localSize, stack: stack) }
         for (i, child) in spec.children.enumerated() { let rendered = build(child, container: localSize, document: document, stack: stack); rendered.zPosition = CGFloat(i) / 100; origin.addChild(rendered) }
         if let animated = spec.animations.first(where: { $0.id == document.auto }), let sequence = document.sequences.first(where: { $0.id == document.auto }), sequence.duration > 0 {

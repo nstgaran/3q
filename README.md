@@ -1,5 +1,11 @@
 # Tam Quốc Bùm Chíu — project iOS 1.1.10
 
+## Chuyển giao diện CCBI ngày 30/12
+
+Luồng mở app dùng `GameEnter`, vào thành dùng `MainMenu` và thanh nút `MenuButton`. Các màn danh sách tướng sở hữu, túi đồ, thư và đọc/nhận thư, nhiệm vụ, danh sách đối thủ đấu trường, chiêu mộ, điểm danh tháng và quà đăng nhập đã có controller SpriteKit nạp các cảnh CCBI tương ứng và gắn dữ liệu từ `GameStore`. Renderer đã xử lý cỡ chữ dạng `FontSizeScale`, scale dạng số đơn, font đóng kèm và `CCScale9Sprite`. `check-scene-models.py` kiểm tra bộ giải mã đang dùng với 19 cảnh trong bước build Codemagic.
+
+Phần này đang cần build và kiểm tra tương tác trên iOS. Các màn tài khoản/tạo nhân vật, chi tiết tướng/luyện/trang bị, chi tiết vật phẩm, bang/cửa hàng bang, danh sách ải, các hộp thoại xác nhận và phần điều khiển/kết quả trận vẫn còn SwiftUI. Các nút lọc/phân trang của prefab danh sách cũng cần nối đầy đủ trước khi coi giao diện và thao tác tương đương APK. Kiểm tra cú pháp trên Windows đã đạt, chưa xác minh biên dịch bằng Xcode hoặc hình ảnh trên Simulator của bản sửa này.
+
 Project Swift/SwiftUI cho iPhone/iPad chạy iOS 15 trở lên, dùng chung dữ liệu và giao thức với server Android 1.1.10 ở `103.77.215.89`. Đây là mã nguồn client mới viết; không phải mã nguồn gốc trích xuất từ APK hoặc bản IPA cũ được đổi số phiên bản.
 
 Đã viết: danh mục 253 mã tướng, ảnh đầu/toàn thân gốc, tên Việt theo dữ liệu đã đối chiếu; đăng ký/đăng nhập qua HTTPS, xác thực TCP bằng phiên do server cấp; đọc nhân vật, vật phẩm, thư, nhiệm vụ và tiến độ ải; xếp đội hình, nhận đính kèm thư, chiêu mộ (rượu/điểm tình bạn/miễn phí/vàng), dùng đạo cụ luyện tướng, mặc/tháo/cường hóa trang bị, nhận thưởng nhiệm vụ, điểm danh tháng/rương và quà đăng nhập, lập/xin vào bang, đọc thành viên, mua/làm mới cửa hàng bang. Mọi thay đổi gửi qua giao thức server hiện có, không tự cấp tài nguyên hoặc gửi kết quả thắng trận giả. Token chỉ giữ trong RAM, không lưu mật khẩu và không chứa tài khoản quản trị/khóa worker.

@@ -9,13 +9,23 @@ import SwiftUI
     @EnvironmentObject var store: GameStore
     @Environment(\.scenePhase) private var phase
     var body: some View {
-        TabView {
-            NavigationView { if store.world != nil { OriginalCityView() } else { HomeView() } }.tabItem { Label("Thành", systemImage: "building.2.fill") }
-            NavigationView { HeroList() }.tabItem { Label("Tướng", systemImage: "person.3.fill") }
-            NavigationView { CampaignList() }.tabItem { Label("Ải", systemImage: "map.fill") }
-            NavigationView { MailList() }.tabItem { Label("Thư", systemImage: "envelope.fill") }
-            NavigationView { AccountView() }.tabItem { Label("Tài khoản", systemImage: "person.crop.circle") }
+        NavigationView {
+            Group {
+                if store.content == nil {
+                    VStack(spacing: 16) {
+                        Text("Không nạp được tài nguyên game").font(.headline)
+                        Text(store.error ?? "Kiểm tra bộ tài nguyên được đóng kèm bản build.")
+                            .multilineTextAlignment(.center)
+                    }.padding()
+                } else if store.world != nil {
+                    OriginalCityView()
+                } else {
+                    OriginalEntryView()
+                }
+            }.navigationBarHidden(true)
         }
+        .navigationViewStyle(.stack)
+        .statusBarHidden(true)
         .accentColor(.yellow).disabled(store.busy)
         .overlay { if store.busy { ProgressView().padding(22).background(.regularMaterial).cornerRadius(16) } }
         .alert("Thông báo", isPresented: Binding(get: { store.error != nil || store.notice != nil }, set: { if !$0 { store.error = nil; store.notice = nil } })) {
@@ -185,7 +195,7 @@ import SwiftUI
             } else if store.roleID == 0 {
                 Section("Tạo nhân vật") { TextField("Tên nhân vật", text: $newRoleName); Button("Vào thành") { store.perform { try await store.createRole(name: newRoleName) } }.disabled(newRoleName.isEmpty) }
             } else {
-                Section { Text(store.roleName); Text("S1 - Tam Quốc Bùm Chíu"); Button("Đồng bộ tiến độ") { store.perform { try await store.refresh() } }; Button("Đăng xuất", role: .destructive) { store.logout() } }
+                Section { Text(store.roleName); Text("S2 - Tam Quốc Bùm Chíu"); Button("Đồng bộ tiến độ") { store.perform { try await store.refresh() } }; Button("Đăng xuất", role: .destructive) { store.logout() } }
             }
         }.navigationTitle("Tài khoản")
     }
