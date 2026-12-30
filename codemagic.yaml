@@ -8,6 +8,8 @@ workflows:
       vars:
         XCODE_PROJECT: TamQuocBumChiu.xcodeproj
         XCODE_SCHEME: TamQuocBumChiu
+        BUILD_SIMULATOR: "1"
+        BUILD_DEVICE_IPA: "1"
     cache:
       cache_paths:
         - .cache
@@ -17,12 +19,41 @@ workflows:
         - Resources/GameContent/textures
         - .build
     scripts:
-      - name: Build unsigned IPA
+      - name: Build unsigned IPA and Simulator Quick Launch app
         script: |
           set -euo pipefail
           xcodebuild -version
           bash build-unsigned.sh
     artifacts:
+      - build-simulator/Build/Products/Debug-iphonesimulator/*.app
       - build/TamQuocBumChiu-iOS-1.1.10-unsigned.ipa
       - build/build-toolchain.txt
       - build/Build/Products/**/*.app.dSYM
+
+  ios_simulator:
+    name: Tam Quốc Bùm Chíu Simulator
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      xcode: 16.4
+      vars:
+        XCODE_PROJECT: TamQuocBumChiu.xcodeproj
+        XCODE_SCHEME: TamQuocBumChiu
+        BUILD_SIMULATOR: "1"
+        BUILD_DEVICE_IPA: "0"
+    cache:
+      cache_paths:
+        - .cache
+        - Resources/GameContent/assets
+        - Resources/GameContent/data
+        - Resources/GameContent/scenes
+        - Resources/GameContent/textures
+        - .build
+    scripts:
+      - name: Build unsigned Simulator .app for Quick Launch
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          bash build-unsigned.sh
+    artifacts:
+      - build-simulator/Build/Products/Debug-iphonesimulator/*.app
