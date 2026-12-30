@@ -1,0 +1,45 @@
+name: Mirror APK to GitHub Release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download APK, verify SHA-256, and publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="resources-1.1.10"
+          ASSET="TamQuocBumChiu-1.1.10.apk"
+          EXPECTED_SHA="d7f4a1c9eef166696a564c4dcca4bdaf9b693854dc25e91b6633eb5fce47ddb9"
+          EXPECTED_SIZE="673751895"
+          ORIGIN_URL="https://103.77.215.89/TamQuocBumChiu-1.1.10.apk"
+
+          if gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "$ASSET"; then
+            echo "Release $TAG already contains $ASSET"
+            exit 0
+          fi
+
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq aria2
+          aria2c -x 16 -s 16 -k 4M --file-allocation=trunc --summary-interval=5 -o "$ASSET" "$ORIGIN_URL"
+
+          ACTUAL_SIZE="$(stat -c%s "$ASSET")"
+          ACTUAL_SHA="$(sha256sum "$ASSET" | awk '{print $1}')"
+          echo "Downloaded size: $ACTUAL_SIZE (expected $EXPECTED_SIZE)"
+          echo "Downloaded SHA-256: $ACTUAL_SHA (expected $EXPECTED_SHA)"
+          test "$ACTUAL_SIZE" = "$EXPECTED_SIZE"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber
+          else
+            gh release create "$TAG" "$ASSET" \
+              --title "Game Resources 1.1.10 (Pinned APK)" \
+              --notes "Pinned Android 1.1.10 resource APK (SHA-256: $EXPECTED_SHA) hosted on GitHub Releases CDN for fast CI builds."
+          fi

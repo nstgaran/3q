@@ -1,0 +1,12 @@
+.build/
+build/
+build-simulator/
+.swiftpm/
+__pycache__/
+*.py[cod]
+**/xcuserdata/
+Resources/GameContent/assets/
+Resources/GameContent/textures/
+Resources/GameContent/data/
+Resources/GameContent/scenes/
+.cache/

@@ -9,6 +9,17 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Cache materialized game resources
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/materialized-1.1.10.json
+            Resources/GameContent/assets
+            Resources/GameContent/data
+            Resources/GameContent/scenes
+            Resources/GameContent/textures
+            .build
+          key: ios-resources-1.1.10-${{ hashFiles('resource-lock.json') }}
       - name: Test protocol, build and package unsigned IPA
         run: bash build-unsigned.sh
       - uses: actions/upload-artifact@v4

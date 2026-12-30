@@ -1,12 +1,41 @@
 #!/usr/bin/env python3
-"""Decode original CCZ/PVR v2 base mipmaps to PNG; no artwork or text is changed."""
+"""Decode original CCZ/PVR v2 base mipmaps to PNG in parallel across CPU cores; no artwork or text is changed."""
 import array
+import concurrent.futures
 import hashlib
 import json
+import os
 import pathlib
 import struct
 import sys
+import time
 import zlib
+
+try:
+    import numpy as _np
+except ImportError:
+    _np = None
+
+_LUT_BYTES = {}
+_LUT_NP = {}
+
+
+def _get_lut(kind):
+    if kind not in _LUT_BYTES:
+        if kind == 0x10:
+            table = [
+                bytes((((v >> 12) & 15) * 17, ((v >> 8) & 15) * 17, ((v >> 4) & 15) * 17, (v & 15) * 17))
+                for v in range(65536)
+            ]
+        else:
+            table = [
+                bytes((((v >> 11) * 255 + 15) // 31, (((v >> 5) & 63) * 255 + 31) // 63, ((v & 31) * 255 + 15) // 31, 255))
+                for v in range(65536)
+            ]
+        _LUT_BYTES[kind] = table
+        if _np is not None:
+            _LUT_NP[kind] = _np.frombuffer(b"".join(table), dtype=_np.uint32)
+    return _LUT_BYTES[kind], _LUT_NP.get(kind)
 
 
 def decode(data):
@@ -28,72 +57,139 @@ def decode(data):
     if kind not in expected_bits or bits != expected_bits[kind] or length != len(data) - header:
         raise ValueError('Unsupported PVR pixel format/length')
     count = width * height
-    raw = data[header:header + count * bits // 8]
-    if len(raw) != count * bits // 8:
+    byte_len = count * bits // 8
+    raw = data[header:header + byte_len]
+    if len(raw) != byte_len:
         raise ValueError('Truncated PVR pixels')
     if kind == 0x12:
         rgba = raw
     else:
-        words = array.array('H', raw)
-        if sys.byteorder != 'little':
-            words.byteswap()
-        output = bytearray(count * 4)
-        if kind == 0x10:
-            output[0::4] = bytes(((v >> 12) & 15) * 17 for v in words)
-            output[1::4] = bytes(((v >> 8) & 15) * 17 for v in words)
-            output[2::4] = bytes(((v >> 4) & 15) * 17 for v in words)
-            output[3::4] = bytes((v & 15) * 17 for v in words)
+        lut_bytes, lut_np = _get_lut(kind)
+        if lut_np is not None:
+            words_np = _np.frombuffer(raw, dtype='<u2')
+            rgba = lut_np[words_np].tobytes()
         else:
-            output[0::4] = bytes(((v >> 11) * 255 + 15) // 31 for v in words)
-            output[1::4] = bytes((((v >> 5) & 63) * 255 + 31) // 63 for v in words)
-            output[2::4] = bytes(((v & 31) * 255 + 15) // 31 for v in words)
-            output[3::4] = b'\xff' * count
-        rgba = output
+            words = array.array('H', raw)
+            if sys.byteorder != 'little':
+                words.byteswap()
+            rgba = b''.join(lut_bytes[v] for v in words)
+
     stride = width * 4
-    rows = [rgba[i * stride:(i + 1) * stride] for i in range(height)]
-    if flags & (1 << 16):
-        rows.reverse()
+    row_indices = range(height - 1, -1, -1) if (flags & (1 << 16)) else range(height)
+    scanlines = b'\x00' + b'\x00'.join(rgba[i * stride:(i + 1) * stride] for i in row_indices)
+
     def chunk(name, payload):
-        return struct.pack('>I', len(payload)) + name + payload + struct.pack('>I', zlib.crc32(name + payload))
+        return struct.pack('>I', len(payload)) + name + payload + struct.pack('>I', zlib.crc32(name + payload) & 0xFFFFFFFF)
+
     png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0))
-    png += chunk(b'IDAT', zlib.compress(b''.join(b'\x00' + row for row in rows), 6)) + chunk(b'IEND', b'')
+    png += chunk(b'IDAT', zlib.compress(scanlines, 1)) + chunk(b'IEND', b'')
     return png, width, height, kind
 
 
+def _convert_one(task):
+    root_str, output_str, name, expected_sha, relative = task
+    root = pathlib.Path(root_str)
+    output = pathlib.Path(output_str)
+    source = root / name
+    data = source.read_bytes()
+    if hashlib.sha256(data).hexdigest() != expected_sha:
+        raise ValueError('Source texture hash mismatch: ' + name)
+    png, width, height, kind = decode(data)
+    target = output / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(png)
+    return {
+        'source': name,
+        'sourceSHA256': expected_sha,
+        'png': relative,
+        'sha256': hashlib.sha256(png).hexdigest(),
+        'pngBytes': len(png),
+        'width': width,
+        'height': height,
+        'format': kind,
+    }
+
+
 def main(root=None):
+    started = time.monotonic()
     root = pathlib.Path(root) if root else pathlib.Path(__file__).resolve().parent / 'Resources/GameContent'
     manifest = json.loads((root / 'manifest.json').read_text('utf-8'))
     output = root / 'textures'
+    output.mkdir(parents=True, exist_ok=True)
+    output_resolved = output.resolve()
+
     cached = {}
-    if (output / 'index.json').exists():
-        cached = {e['source']: e for e in json.loads((output / 'index.json').read_text('utf-8'))['textures']}
-    entries = []
-    for entry in manifest['files']:
+    index_file = output / 'index.json'
+    if index_file.exists():
+        try:
+            cached = {e['source']: e for e in json.loads(index_file.read_text('utf-8'))['textures']}
+        except (OSError, ValueError, KeyError):
+            cached = {}
+
+    pvr_entries = [
+        entry for entry in manifest['files']
+        if entry['path'].startswith('assets/') and entry['path'].endswith('.pvr.ccz')
+    ]
+
+    results_by_source = {}
+    todo = []
+    root_str = str(root)
+    output_str = str(output)
+
+    for entry in pvr_entries:
         name = entry['path']
-        if not name.startswith('assets/') or not name.endswith('.pvr.ccz'):
-            continue
-        source = root / name
-        data = source.read_bytes()
-        if hashlib.sha256(data).hexdigest() != entry['sha256']:
-            raise ValueError('Source texture hash mismatch: ' + name)
-        old = cached.get(name)
-        if old and old['sourceSHA256'] == entry['sha256']:
-            candidate = output / old['png']
-            if output.resolve() in candidate.resolve().parents and candidate.exists() and hashlib.sha256(candidate.read_bytes()).hexdigest() == old['sha256']:
-                entries.append(old)
-                continue
-        png, width, height, kind = decode(data)
         relative = name[len('assets/'):] + '.png'
         target = output / relative
-        if output.resolve() not in target.resolve().parents:
+        if output_resolved not in target.resolve().parents:
             raise ValueError('Unsafe texture path')
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if not target.exists() or target.read_bytes() != png:
-            target.write_bytes(png)
-        entries.append({'source': name, 'sourceSHA256': entry['sha256'], 'png': relative, 'sha256': hashlib.sha256(png).hexdigest(), 'width': width, 'height': height, 'format': kind})
-    (output / 'index.json').write_text(json.dumps({'format': 1, 'textures': entries}, separators=(',', ':')), 'utf-8')
-    print(json.dumps({'convertedTextures': len(entries), 'artworkModified': False}))
+
+        old = cached.get(name)
+        if old and old.get('sourceSHA256') == entry['sha256'] and old.get('png') == relative:
+            source = root / name
+            if source.is_file() and source.stat().st_size == entry['bytes'] and target.is_file():
+                png_bytes = old.get('pngBytes')
+                if png_bytes is not None:
+                    if target.stat().st_size == png_bytes:
+                        results_by_source[name] = old
+                        continue
+                elif hashlib.sha256(target.read_bytes()).hexdigest() == old.get('sha256'):
+                    old['pngBytes'] = target.stat().st_size
+                    results_by_source[name] = old
+                    continue
+
+        todo.append((root_str, output_str, name, entry['sha256'], relative))
+
+    reused = len(results_by_source)
+    total = len(pvr_entries)
+
+    if not todo:
+        print(f'[textures] Reused all {total} cached PNG textures ({time.monotonic() - started:.2f}s)', flush=True)
+    else:
+        workers = max(1, min(os.cpu_count() or 4, 8, len(todo)))
+        accel = 'numpy+LUT' if _np is not None else 'LUT'
+        print(f'[textures] Converting {len(todo)}/{total} PVR textures ({reused} cached) across {workers} workers [{accel}]...', flush=True)
+        done = 0
+        if workers > 1 and __name__ == '__main__':
+            with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+                futures = [pool.submit(_convert_one, item) for item in todo]
+                for future in concurrent.futures.as_completed(futures):
+                    res = future.result()
+                    results_by_source[res['source']] = res
+                    done += 1
+                    if done == len(todo) or done % 50 == 0:
+                        print(f'[textures] Converted {done}/{len(todo)} textures ({time.monotonic() - started:.1f}s)', flush=True)
+        else:
+            for item in todo:
+                res = _convert_one(item)
+                results_by_source[res['source']] = res
+                done += 1
+                if done == len(todo) or done % 50 == 0:
+                    print(f'[textures] Converted {done}/{len(todo)} textures ({time.monotonic() - started:.1f}s)', flush=True)
+
+    ordered = [results_by_source[entry['path']] for entry in pvr_entries]
+    index_file.write_text(json.dumps({'format': 1, 'textures': ordered}, separators=(',', ':')), 'utf-8')
+    print(json.dumps({'convertedTextures': len(ordered), 'reusedCached': reused, 'artworkModified': False}), flush=True)
 
 
 if __name__ == '__main__':
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else None)

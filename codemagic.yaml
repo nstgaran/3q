@@ -1,6 +1,6 @@
 workflows:
   ios_unsigned:
-    name: Tam Quốc Bùm Chíu
+    name: Tam Quốc Bùm Chíu iOS unsigned IPA
     max_build_duration: 60
     instance_type: mac_mini_m2
     environment:
@@ -8,15 +8,19 @@ workflows:
       vars:
         XCODE_PROJECT: TamQuocBumChiu.xcodeproj
         XCODE_SCHEME: TamQuocBumChiu
+    cache:
+      cache_paths:
+        - .cache
+        - Resources/GameContent/assets
+        - Resources/GameContent/data
+        - Resources/GameContent/scenes
+        - Resources/GameContent/textures
+        - .build
     scripts:
-      - name: Verify Xcode project
-        script: |
-          set -euo pipefail
-          xcodebuild -version
-          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -showBuildSettings >/dev/null
       - name: Build unsigned IPA
         script: |
           set -euo pipefail
+          xcodebuild -version
           bash build-unsigned.sh
     artifacts:
       - build/TamQuocBumChiu-iOS-1.1.10-unsigned.ipa

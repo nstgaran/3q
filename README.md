@@ -31,11 +31,11 @@ Project đã có sẵn [`codemagic.yaml`](codemagic.yaml) với workflow `ios_un
 
 1. Đưa **toàn bộ thư mục `ios`** này vào một repository Git riêng hoặc đặt `ios` ở gốc repository.
 2. Trên Codemagic, chọn **Add application**, kết nối repository và chọn cấu hình **Codemagic YAML**.
-3. Chọn workflow `ios_unsigned`, sau đó bấm **Start new build**. Workflow chỉ chạy thủ công để tránh tự tiêu tốn phút build.
+3. Chọn workflow `ios_unsigned`, sau đó bấm **Start new build**. Workflow không khai báo `triggering.events`, nên bạn tự khởi chạy từ giao diện Codemagic.
 4. Tải artifact `TamQuocBumChiu-iOS-unsigned.ipa` sau khi build thành công.
 5. IPA này chưa ký; cần ký bằng Apple Developer provisioning hoặc công cụ ký của bạn trước khi cài trên iPhone. Codemagic chưa được cấp certificate/provisioning trong project này.
 
-`prepare-resources.py` chỉ sử dụng APK đã khóa SHA-256 trong `resource-lock.json`. Nếu repository không chứa các tài nguyên đã materialize, hãy đặt APK đúng bản ở `ios/.cache/android110.apk` trước khi build; không đưa mật khẩu, database hoặc file credential lên Codemagic.
+`prepare-resources.py` tải và xác minh APK đã khóa SHA-256, sau đó materialize đủ `assets`, `data` và `scenes` theo manifest. Lần build đầu có thể mất nhiều phút vì APK khoảng 674 MB và tổng tài nguyên khoảng 723 MB; log `[resources]` sẽ hiển thị tiến độ tải/giải nén. Codemagic lưu cache `.cache`, tài nguyên đã materialize và texture để các build sau không lặp lại bước này. Không đưa mật khẩu, database hoặc file credential lên Codemagic.
 
 Codemagic không thể chạy trên Windows local; bước build iOS cần máy macOS do Apple cung cấp. Hiện tại tôi chưa chạy build thật trên tài khoản Codemagic của bạn, nên IPA vẫn cần được xác minh bằng một build Codemagic thực tế.
 
