@@ -122,11 +122,22 @@ private struct CCBDocument: Decodable {
     var action: ((String) -> Void)?
     var bindings: [String: SKNode] = [:]
     private var pressed: SKNode?
+    private var smokeReported = false
     private var start = CGPoint.zero
     init(content: GameContent, size: CGSize = CGSize(width: 480, height: 800)) {
         sprites = OriginalSprites(content); super.init(size: size); scaleMode = .aspectFit; backgroundColor = .black
     }
     required init?(coder: NSCoder) { fatalError("Use the content initializer") }
+    func reportUISmokeReady(_ screen: String) {
+        guard !smokeReported, ProcessInfo.processInfo.arguments.contains("--ui-smoke") else { return }
+        guard let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let data = try JSONSerialization.data(withJSONObject: ["screen": screen, "nodes": children.count])
+            try data.write(to: directory.appendingPathComponent("ui-\(screen)-ready.json"), options: .atomic)
+            smokeReported = true
+        } catch { print("UI readiness report failed") }
+    }
     @discardableResult func load(_ file: String, into parent: SKNode? = nil) -> SKNode? {
         load(file, into: parent ?? self, container: size, stack: [])
     }

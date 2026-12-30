@@ -6,7 +6,7 @@ Màn vào game nạp nhóm nền `LoginBack` cùng CCBI; atlas đăng nhập Vi�
 
 Luồng mở app dùng `GameEnter`, vào thành dùng `MainMenu` và thanh nút `MenuButton`. Các màn danh sách tướng sở hữu, túi đồ, thư và đọc/nhận thư, nhiệm vụ, danh sách đối thủ đấu trường, chiêu mộ, điểm danh tháng và quà đăng nhập đã có controller SpriteKit nạp các cảnh CCBI tương ứng và gắn dữ liệu từ `GameStore`. Renderer đã xử lý cỡ chữ dạng `FontSizeScale`, scale dạng số đơn, font đóng kèm và `CCScale9Sprite`. `check-scene-models.py` kiểm tra bộ giải mã đang dùng với 19 cảnh trong bước build Codemagic.
 
-Phần này đang cần build và kiểm tra tương tác trên iOS. Các màn tài khoản/tạo nhân vật, chi tiết tướng/luyện/trang bị, chi tiết vật phẩm, bang/cửa hàng bang, danh sách ải, các hộp thoại xác nhận và phần điều khiển/kết quả trận vẫn còn SwiftUI. Các nút lọc/phân trang của prefab danh sách cũng cần nối đầy đủ trước khi coi giao diện và thao tác tương đương APK. Kiểm tra cú pháp trên Windows đã đạt, chưa xác minh biên dịch bằng Xcode hoặc hình ảnh trên Simulator của bản sửa này.
+Phần này đang cần build và kiểm tra tương tác trên iOS. Các màn chi tiết tướng/luyện/trang bị, chi tiết vật phẩm, bang/cửa hàng bang, danh sách ải, các hộp thoại xác nhận và phần điều khiển/kết quả trận vẫn còn SwiftUI. Các nút lọc/phân trang của prefab danh sách cũng cần nối đầy đủ trước khi coi giao diện và thao tác tương đương APK. Kiểm tra cú pháp trên Windows đã đạt; kết quả macOS và ảnh Simulator cần đối chiếu theo đúng commit.
 
 Project Swift/SwiftUI cho iPhone/iPad chạy iOS 15 trở lên, dùng chung dữ liệu và giao thức với server Android 1.1.10 ở `103.77.215.89`. Đây là mã nguồn client mới viết; không phải mã nguồn gốc trích xuất từ APK hoặc bản IPA cũ được đổi số phiên bản.
 

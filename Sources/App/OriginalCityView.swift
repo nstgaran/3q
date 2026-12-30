@@ -54,6 +54,7 @@ import UIKit
         }
         updateLabels(["Account": "Tài khoản", "SelectArea": "S2 · Tam Quốc Bùm Chíu"])
     }
+    override func didFinishUpdate() { if loaded { reportUISmokeReady("entry") } }
 }
 
 @MainActor private struct OriginalServerView: View {
@@ -168,8 +169,11 @@ private struct OriginalAccountField {
 }
 
 @MainActor private final class OriginalAccountScene: OriginalScene {
+    override func didFinishUpdate() { if children.count > 1 { reportUISmokeReady("account") } }
     func configure(mode: OriginalAccountMode, fields: [OriginalAccountField], roleName: String) {
         removeAllChildren(); bindings.removeAll(); addEntryBackground()
+        let dimmer = SKSpriteNode(color: UIColor.black.withAlphaComponent(0.7), size: size)
+        dimmer.anchorPoint = .zero; dimmer.zPosition = 0; addChild(dimmer)
         if let texture = sprites.texture(sheet: "UI/Login_otherbg.plist", frame: "DL_BG") {
             let panel = SKSpriteNode(texture: texture); panel.position = CGPoint(x: 240, y: 400); panel.zPosition = 1; addChild(panel)
         }
@@ -202,6 +206,8 @@ private struct OriginalAccountField {
     private func addButton(_ title: String, callback: String, at point: CGPoint) {
         guard let texture = sprites.texture(sheet: "UI/tongyong_Button.plist", frame: "TYAN_1A") else { return }
         let button = SKSpriteNode(texture: texture); button.position = point; button.zPosition = 3
+        button.centerRect = CGRect(x: 0.35, y: 0.35, width: 0.3, height: 0.3)
+        button.size = CGSize(width: 180, height: 52)
         button.userData = ["callback": callback]; button.name = callback; addChild(button); bindings[callback] = button
         let label = SKLabelNode(fontNamed: sprites.fontName("fonts/FZCuYuan-M03.ttf"))
         label.text = title; label.fontSize = 20; label.verticalAlignmentMode = .center; label.zPosition = 1; button.addChild(label)
