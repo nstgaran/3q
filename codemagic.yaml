@@ -1,6 +1,6 @@
 workflows:
   ios_unsigned:
-    name: Tam Quốc Bùm Chíu iOS unsigned IPA
+    name: Tam Quốc Bùm Chíu
     max_build_duration: 60
     instance_type: mac_mini_m2
     environment:
