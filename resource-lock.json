@@ -7,5 +7,8 @@
   ],
   "downloadSHA256": "d7f4a1c9eef166696a564c4dcca4bdaf9b693854dc25e91b6633eb5fce47ddb9",
   "downloadBytes": 673751895,
+  "supplementURL": "https://github.com/nstgaran/3q/releases/download/resources-1.1.10/TamQuocBumChiu-1.1.10-supplement.zip",
+  "supplementSHA256": "06efd3eae1e29c1236369ccc00e5fc98cff371b6c667af04d25a07bdb8e7aca9",
+  "supplementBytes": 3540363,
   "manifestSHA256": "66a009b32181e3118c3077b405ed4fe3501fed7b80bb241bc6c803a11c31d37d"
 }

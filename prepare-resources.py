@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Materialize the pinned Android 1.1.10 resources with parallel download and build-cache support."""
 import concurrent.futures
+import contextlib
 import hashlib
 import json
 import os
@@ -15,7 +16,8 @@ import zipfile
 CHUNK = 1024 * 1024
 RANGE_CHUNK = 8 * 1024 * 1024
 DOWNLOAD_WORKERS = 16
-BUNDLED_ROOTS = {"assets", "data", "scenes"}
+APK_ROOTS = {"assets"}
+SUPPLEMENT_ROOTS = {"data", "scenes"}
 
 
 def digest_file(file):
@@ -141,7 +143,7 @@ def _download_parallel_ranges(url, total_size, temporary):
                     time.sleep(min(2 * attempt, 6))
             raise RuntimeError(f"Failed downloading range {start}-{end}: {last_error}")
 
-        log(f"[resources] Downloading APK ({total_size / (1024 * 1024):.1f} MB) with {DOWNLOAD_WORKERS} parallel connections...")
+        log(f"[resources] Downloading ({total_size / (1024 * 1024):.1f} MB) with {DOWNLOAD_WORKERS} parallel connections...")
         with concurrent.futures.ThreadPoolExecutor(max_workers=DOWNLOAD_WORKERS) as pool:
             futures = [pool.submit(fetch_range, item) for item in ranges]
             for future in concurrent.futures.as_completed(futures):
@@ -154,7 +156,7 @@ def _is_github_cdn(url):
     return "github.com/" in url or "githubusercontent.com/" in url
 
 
-def _download_from_url(url, total_size, temporary):
+def _download_from_url(url, total_size, temporary, label="APK"):
     if not url.startswith("https://"):
         raise ValueError("HTTPS required")
     temporary.unlink(missing_ok=True)
@@ -165,35 +167,31 @@ def _download_from_url(url, total_size, temporary):
         except Exception as err:
             log(f"[resources] Parallel range download failed ({err}); falling back to single stream...")
             temporary.unlink(missing_ok=True)
-    log(f"[resources] Streaming APK ({total_size / (1024 * 1024):.1f} MB) from {url} ...")
+    log(f"[resources] Streaming {label} ({total_size / (1024 * 1024):.2f} MB) from {url} ...")
     _download_single_stream(url, total_size, temporary)
 
 
-def download(apk, lock):
-    urls = [lock["downloadURL"]] + list(lock.get("fallbackURLs", []))
-    total_size = lock["downloadBytes"]
-    expected_sha = lock["downloadSHA256"]
-
-    if apk.exists():
-        if apk.stat().st_size == total_size and digest_file(apk) == expected_sha:
-            log(f"[resources] Using verified cached APK: {apk} ({total_size} bytes)")
+def download_pinned(target_file, urls, total_size, expected_sha, label="APK"):
+    if target_file.exists():
+        if target_file.stat().st_size == total_size and digest_file(target_file) == expected_sha:
+            log(f"[resources] Using verified cached {label}: {target_file} ({total_size} bytes)")
             return
-        log("[resources] Removing incomplete or outdated cached APK")
-        apk.unlink(missing_ok=True)
+        log(f"[resources] Removing incomplete or outdated cached {label}")
+        target_file.unlink(missing_ok=True)
 
-    apk.parent.mkdir(parents=True, exist_ok=True)
-    temporary = apk.with_suffix(".part")
+    target_file.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target_file.with_suffix(".part")
 
     last_error = None
     for index, url in enumerate(urls, 1):
         try:
-            _download_from_url(url, total_size, temporary)
-            log("[resources] Verifying downloaded APK SHA-256...")
+            _download_from_url(url, total_size, temporary, label=label)
+            log(f"[resources] Verifying downloaded {label} SHA-256...")
             if temporary.stat().st_size != total_size or digest_file(temporary) != expected_sha:
                 temporary.unlink(missing_ok=True)
-                raise ValueError(f"Android APK hash mismatch from {url}")
-            temporary.replace(apk)
-            log("[resources] APK download and SHA-256 verification complete")
+                raise ValueError(f"{label} hash mismatch from {url}")
+            temporary.replace(target_file)
+            log(f"[resources] {label} download and SHA-256 verification complete")
             return
         except Exception as err:
             last_error = err
@@ -201,7 +199,7 @@ def download(apk, lock):
             if index < len(urls):
                 log(f"[resources] Source {url} unavailable ({err}); trying fallback mirror...")
 
-    raise RuntimeError(f"All APK download sources failed; last error: {last_error}")
+    raise RuntimeError(f"All {label} download sources failed; last error: {last_error}")
 
 
 def verify_cached(content, manifest, marker, manifest_sha=None):
@@ -226,14 +224,34 @@ def verify_cached(content, manifest, marker, manifest_sha=None):
     return True
 
 
-def extract_resources(apk, content, manifest, marker, manifest_sha):
+def _extract_zip_member(archive, path_str, expected_bytes, expected_sha, target, source_label):
+    try:
+        info = archive.getinfo(path_str)
+    except KeyError as error:
+        raise ValueError(f"{source_label} resource is missing: {path_str}") from error
+    if info.file_size != expected_bytes:
+        raise ValueError(f"{source_label} asset size mismatch: {path_str}")
+    digest = hashlib.sha256()
+    written = 0
+    with archive.open(info) as source, target.open("wb") as output:
+        for chunk in iter(lambda: source.read(CHUNK), b""):
+            digest.update(chunk)
+            output.write(chunk)
+            written += len(chunk)
+    if written != expected_bytes or digest.hexdigest() != expected_sha:
+        target.unlink(missing_ok=True)
+        raise ValueError(f"{source_label} resource hash mismatch: {path_str}")
+
+
+def extract_resources(apk, supplement_zip, content, manifest, marker, manifest_sha):
     started = time.monotonic()
     marker.unlink(missing_ok=True)
     content_root = content.resolve()
 
     total = 0
     seen = set()
-    bundled_count = 0
+    apk_count = 0
+    supplement_count = 0
     parent_dirs = set()
     prepared_entries = []
 
@@ -247,41 +265,46 @@ def extract_resources(apk, content, manifest, marker, manifest_sha):
             raise ValueError(f"Resource exceeds size limit: {path_str}")
         relative = pathlib.PurePosixPath(path_str)
         target = safe_target(content, relative, content_root)
-        is_bundled = relative.parts[0] in BUNDLED_ROOTS
-        if is_bundled:
-            bundled_count += 1
+        top = relative.parts[0]
+        if top in APK_ROOTS:
+            kind = "apk"
+            apk_count += 1
             parent_dirs.add(target.parent)
-        prepared_entries.append((entry, target, is_bundled))
+        elif top in SUPPLEMENT_ROOTS:
+            kind = "supplement"
+            supplement_count += 1
+            parent_dirs.add(target.parent)
+        else:
+            kind = "committed"
+        prepared_entries.append((entry, target, kind))
 
     for directory in parent_dirs:
         directory.mkdir(parents=True, exist_ok=True)
 
-    log(f"[resources] Extracting and verifying {bundled_count} APK resources...")
+    log(f"[resources] Extracting and verifying {apk_count} APK assets + {supplement_count} data/scene files...")
     total_entries = len(prepared_entries)
-    with zipfile.ZipFile(apk) as archive:
-        for index, (entry, target, is_bundled) in enumerate(prepared_entries, 1):
+    with contextlib.ExitStack() as stack:
+        apk_archive = stack.enter_context(zipfile.ZipFile(apk))
+        supp_archive = stack.enter_context(zipfile.ZipFile(supplement_zip)) if supplement_zip is not None else None
+
+        for index, (entry, target, kind) in enumerate(prepared_entries, 1):
             path_str = entry["path"]
             expected_bytes = entry["bytes"]
-            if is_bundled:
-                try:
-                    info = archive.getinfo(path_str)
-                except KeyError as error:
-                    raise ValueError(f"APK resource is missing: {path_str}") from error
-                if info.file_size != expected_bytes:
-                    raise ValueError(f"APK asset size mismatch: {path_str}")
-                digest = hashlib.sha256()
-                written = 0
-                with archive.open(info) as source, target.open("wb") as output:
-                    for chunk in iter(lambda: source.read(CHUNK), b""):
-                        digest.update(chunk)
-                        output.write(chunk)
-                        written += len(chunk)
-                if written != expected_bytes or digest.hexdigest() != entry["sha256"]:
-                    target.unlink(missing_ok=True)
-                    raise ValueError(f"APK resource hash mismatch: {path_str}")
+            expected_sha = entry["sha256"]
+
+            if kind == "apk":
+                _extract_zip_member(apk_archive, path_str, expected_bytes, expected_sha, target, "APK")
+            elif kind == "supplement":
+                if target.is_file() and target.stat().st_size == expected_bytes and digest_file(target) == expected_sha:
+                    pass
+                elif supp_archive is not None:
+                    _extract_zip_member(supp_archive, path_str, expected_bytes, expected_sha, target, "Supplement")
+                else:
+                    raise ValueError(f"Supplement resource is missing: {path_str}")
             else:
-                if not target.is_file() or target.stat().st_size != expected_bytes:
-                    raise ValueError(f"Resource hash mismatch: {path_str}")
+                if not target.is_file() or target.stat().st_size != expected_bytes or digest_file(target) != expected_sha:
+                    raise ValueError(f"Committed resource hash mismatch: {path_str}")
+
             total += expected_bytes
             if index == total_entries or index % 2000 == 0:
                 elapsed = time.monotonic() - started
@@ -291,6 +314,17 @@ def extract_resources(apk, content, manifest, marker, manifest_sha):
         raise ValueError("Bundle size mismatch")
     marker.write_text(json.dumps({"manifestSHA256": manifest_sha, "files": len(seen)}), "utf-8")
     log(f"[resources] Extraction complete: {total} bytes in {time.monotonic() - started:.1f}s")
+
+
+def _needs_supplement(content, manifest):
+    content_root = content.resolve()
+    for entry in manifest["files"]:
+        relative = pathlib.PurePosixPath(entry["path"])
+        if relative.parts[0] in SUPPLEMENT_ROOTS:
+            target = safe_target(content, relative, content_root)
+            if not target.is_file() or target.stat().st_size != entry["bytes"]:
+                return True
+    return False
 
 
 def main():
@@ -314,11 +348,24 @@ def main():
         log("[resources] Cached resources are complete; skipping APK download and extraction")
     else:
         apk = explicit_apk if explicit_apk is not None else cache / "android110.apk"
-        download(apk, lock)
-        extract_resources(apk, content, manifest, marker, manifest_sha)
-        if explicit_apk is None and os.environ.get("CI"):
-            apk.unlink(missing_ok=True)
-            log("[resources] Removed temporary cached APK on CI after extraction to keep build cache compact")
+        apk_urls = [lock["downloadURL"]] + list(lock.get("fallbackURLs", []))
+        download_pinned(apk, apk_urls, lock["downloadBytes"], lock["downloadSHA256"], label="APK")
+
+        supplement_zip = None
+        if _needs_supplement(content, manifest):
+            if "supplementURL" not in lock:
+                raise ValueError("Missing supplementURL in resource-lock.json for data/ and scenes/")
+            supplement_zip = cache / "supplement110.zip"
+            supp_urls = [lock["supplementURL"]] + list(lock.get("supplementFallbackURLs", []))
+            download_pinned(supplement_zip, supp_urls, lock["supplementBytes"], lock["supplementSHA256"], label="supplement bundle")
+
+        extract_resources(apk, supplement_zip, content, manifest, marker, manifest_sha)
+        if os.environ.get("CI"):
+            if explicit_apk is None:
+                apk.unlink(missing_ok=True)
+            if supplement_zip is not None:
+                supplement_zip.unlink(missing_ok=True)
+            log("[resources] Removed temporary archives on CI after extraction to keep build cache compact")
 
     log("[resources] Converting PVR textures (parallel across CPU cores, cached outputs reused)...")
     subprocess.run([sys.executable, "-u", str(root / "convert-textures.py"), str(content)], check=True)
