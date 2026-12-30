@@ -52,7 +52,9 @@ import UIKit
         enumerateChildNodes(withName: "//*") { node, _ in
             if node.userData?["callback"] as? String == "LogoutButton" { node.isHidden = true }
         }
-        updateLabels(["Account": "Tài khoản", "SelectArea": "S2 · Tam Quốc Bùm Chíu"])
+        updateLabels(["Account": "Tài khoản", "SelectArea": "S2 · Bùm Chíu"])
+        // Leave space for the original atlas's separate "Chọn" badge at x=330.
+        (bindings["SelectArea"]?.childNode(withName: "text") as? SKLabelNode)?.fontSize = 18
     }
     override func didFinishUpdate() { if loaded { reportUISmokeReady("entry") } }
 }
@@ -72,7 +74,8 @@ import UIKit
             for binding in ["miShow", "miRecentUp", "miRecentDown", "spRightSide"] { created.bindings[binding]?.isHidden = true }
             if let viewport = created.bindings["svNew"]?.childNode(withName: "ccbContent") {
                 _ = created.load("UI/GameEnterAreaCCB.ccb", into: viewport)
-                created.updateLabels(["lblServerName": "S2 · Tam Quốc Bùm Chíu"])
+                created.updateLabels(["lblServerName": "S2 · Bùm Chíu"])
+                (created.bindings["lblServerName"]?.childNode(withName: "text") as? SKLabelNode)?.fontSize = 16
                 created.bindings["Full"]?.isHidden = true
             }
             // One configured server, not a fabricated list of server entries.

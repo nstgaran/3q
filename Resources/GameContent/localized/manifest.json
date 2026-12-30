@@ -8,5 +8,55 @@
     "path": "UI/Login_other.pvr.ccz.png",
     "bytes": 165732,
     "sha256": "1a2daba7e134e809b04dcac9218dd37779cc9f1b72bebbb9f8fb6a1890f4b27a"
+  },
+  {
+    "path": "MainMoveNode/Animation/P-zhugong.png",
+    "bytes": 9371,
+    "sha256": "875c55c200db8062ab27f3ce884c07cbce8387e7884d8037bef642ad6ba5fcdc"
+  },
+  {
+    "path": "MainMoveNode/Animation/P-zhengshou.png",
+    "bytes": 9130,
+    "sha256": "589c7217aad42270830a2a1e056164ef2b306fe0ff313875cc2b5e393f8611e5"
+  },
+  {
+    "path": "MainMoveNode/Animation/P-zhanjiang.png",
+    "bytes": 9252,
+    "sha256": "1ca28da66c18c5bdcf4b5a82632abcc0aa1cf8322b79fed5aa397d375ea2fa04"
+  },
+  {
+    "path": "MainMoveNode/Animation/P-shenjiangfu.png",
+    "bytes": 9274,
+    "sha256": "f1ab04e463d61cbc6c98458fc5c635f602aee0e81920a33d4c48e5ffcc3eac48"
+  },
+  {
+    "path": "MainMoveNode/Animation/P-majiu.png",
+    "bytes": 31707,
+    "sha256": "e9f01d33261daae4313e06d5dd743f709da114d5ad50675ae7e91ee153e4acf1"
+  },
+  {
+    "path": "MainMoveNode/Animation/P-jiuguan.png",
+    "bytes": 9059,
+    "sha256": "d7c6eb80a587107c44a0875bab1088701d71bd71e74a21809851bfaddd38a04d"
+  },
+  {
+    "path": "MainMoveNode/Animation/P-jiaochang.png",
+    "bytes": 9287,
+    "sha256": "9732fabd946a2e9db9b67078fff83aa379cf340882458b595434bcfe435344f9"
+  },
+  {
+    "path": "MainMoveNode/Animation/P-guanxing.png",
+    "bytes": 9229,
+    "sha256": "93f4bebe99e60fe6e1c30b9c3248ce1445365cdd06ed18fee49c76678632ddb7"
+  },
+  {
+    "path": "MainMoveNode/Animation/P-digong.png",
+    "bytes": 9012,
+    "sha256": "8a3753e62b81d7e64eb879bb9638d63c73159c1950cdfdf4a5811648891f2bf4"
+  },
+  {
+    "path": "MainMoveNode/Animation/taoyuan.png",
+    "bytes": 7650,
+    "sha256": "3924e4ea5eb92fa9e0786a0a6de030e96f5215e648c072cfef798acb1087765d"
   }
 ]
