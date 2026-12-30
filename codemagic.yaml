@@ -24,11 +24,14 @@ workflows:
           set -euo pipefail
           xcodebuild -version
           bash build-unsigned.sh
+      - name: Capture original entry and account UI
+        script: bash capture-ui-smoke.sh
     artifacts:
       - build-simulator/Build/Products/Debug-iphonesimulator/*.app
       - build/TamQuocBumChiu-iOS-1.1.10-unsigned.ipa
       - build/build-toolchain.txt
       - build/Build/Products/**/*.app.dSYM
+      - build/ui-smoke/*.png
 
   ios_simulator:
     name: Tam Quốc Bùm Chíu Simulator
@@ -55,5 +58,8 @@ workflows:
           set -euo pipefail
           xcodebuild -version
           bash build-unsigned.sh
+      - name: Capture original entry and account UI
+        script: bash capture-ui-smoke.sh
     artifacts:
       - build-simulator/Build/Products/Debug-iphonesimulator/*.app
+      - build/ui-smoke/*.png

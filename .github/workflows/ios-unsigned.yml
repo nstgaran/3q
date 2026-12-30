@@ -21,7 +21,18 @@ jobs:
             .build
           key: ios-resources-1.1.10-${{ hashFiles('resource-lock.json') }}
       - name: Test protocol, build and package unsigned IPA
+        env:
+          BUILD_SIMULATOR: '1'
         run: bash build-unsigned.sh
+      - name: Capture entry and account screens
+        run: bash capture-ui-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-login-ui-screenshots
+          path: build/ui-smoke/*.png
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: TamQuocBumChiu-iOS-unsigned

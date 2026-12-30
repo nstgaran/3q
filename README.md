@@ -1,5 +1,7 @@
 # Tam Quốc Bùm Chíu — project iOS 1.1.10
 
+Màn vào game nạp nhóm nền `LoginBack` cùng CCBI; atlas đăng nhập Việt gốc được đóng kèm ở `Resources/GameContent/localized` với cặp plist/PNG riêng và SHA-256. Phần tài khoản dùng khung/nút/ô nhập từ APK, UIKit cung cấp bàn phím và nhập mật khẩu; không dùng Form iOS. Nhãn tự co theo chữ dùng anchor Cocos thay vì lấy căn trái của đoạn văn làm vị trí của cả nhãn. Hai workflow Codemagic và GitHub build thêm Simulator, chụp `entry.png` và `account.png` trong artifact để đối chiếu. Việc có mã này chưa chứng minh ảnh chạy đúng; xem kết quả build và ảnh chụp của đúng commit.
+
 ## Chuyển giao diện CCBI ngày 30/12
 
 Luồng mở app dùng `GameEnter`, vào thành dùng `MainMenu` và thanh nút `MenuButton`. Các màn danh sách tướng sở hữu, túi đồ, thư và đọc/nhận thư, nhiệm vụ, danh sách đối thủ đấu trường, chiêu mộ, điểm danh tháng và quà đăng nhập đã có controller SpriteKit nạp các cảnh CCBI tương ứng và gắn dữ liệu từ `GameStore`. Renderer đã xử lý cỡ chữ dạng `FontSizeScale`, scale dạng số đơn, font đóng kèm và `CCScale9Sprite`. `check-scene-models.py` kiểm tra bộ giải mã đang dùng với 19 cảnh trong bước build Codemagic.

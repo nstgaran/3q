@@ -1,15 +1,19 @@
 import SwiftUI
 import SpriteKit
+import UIKit
 
 @MainActor struct OriginalEntryView: View {
     @EnvironmentObject var store: GameStore
     @State private var scene: EntryScene?
-    @State private var showingAccount = false
+    @State private var showingAccount = ProcessInfo.processInfo.arguments.contains("--show-account")
+    @State private var showingServers = false
 
     var body: some View {
         ZStack {
             Color.black
-            if let scene {
+            if showingAccount {
+                AccountView(close: { showingAccount = false })
+            } else if let scene {
                 SpriteView(scene: scene)
                     .aspectRatio(CGFloat(480) / 800, contentMode: .fit)
             }
@@ -18,20 +22,14 @@ import SpriteKit
         .task {
             guard scene == nil, let content = store.content else { return }
             let created = EntryScene(content: content)
-            created.action = { _ in showingAccount = true }
+            created.action = { callback in
+                if callback == "SelectAreaClick" { showingServers = true }
+                else if callback == "AccountClick" || callback == "EnterClick" { showingAccount = true }
+            }
             scene = created
         }
-        .sheet(isPresented: $showingAccount) {
-            NavigationView {
-                AccountView()
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Đóng") { showingAccount = false }
-                        }
-                    }
-            }
-            .navigationViewStyle(.stack)
-            .environmentObject(store)
+        .fullScreenCover(isPresented: $showingServers) {
+            OriginalServerView().environmentObject(store)
         }
     }
 }
@@ -42,6 +40,7 @@ import SpriteKit
     override func didMove(to view: SKView) {
         guard !loaded else { return }
         loaded = true
+        addEntryBackground()
         _ = load("UI/GameEnter.ccb")
         bindings["yidengru"]?.removeAllActions()
         bindings["yidengru"]?.isHidden = false
@@ -50,7 +49,225 @@ import SpriteKit
         bindings["bwnsg_LOGO"]?.isHidden = true
         bindings["nodeIosWx"]?.isHidden = true
         bindings["xuanzehaoyou"]?.isHidden = true
+        enumerateChildNodes(withName: "//*") { node, _ in
+            if node.userData?["callback"] as? String == "LogoutButton" { node.isHidden = true }
+        }
         updateLabels(["Account": "Tài khoản", "SelectArea": "S2 · Tam Quốc Bùm Chíu"])
+    }
+}
+
+@MainActor private struct OriginalServerView: View {
+    @EnvironmentObject var store: GameStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var scene: OriginalScene?
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if let scene { SpriteView(scene: scene).aspectRatio(CGFloat(480) / 800, contentMode: .fit) }
+        }.task {
+            guard scene == nil, let content = store.content else { return }
+            let created = OriginalScene(content: content); created.addEntryBackground()
+            let panel = created.load("UI/GameEnterCCB.ccb")
+            for binding in ["miShow", "miRecentUp", "miRecentDown", "spRightSide"] { created.bindings[binding]?.isHidden = true }
+            if let viewport = created.bindings["svNew"]?.childNode(withName: "ccbContent") {
+                _ = created.load("UI/GameEnterAreaCCB.ccb", into: viewport)
+                created.updateLabels(["lblServerName": "S2 · Tam Quốc Bùm Chíu"])
+                created.bindings["Full"]?.isHidden = true
+            }
+            // One configured server, not a fabricated list of server entries.
+            created.action = { _ in dismiss() }
+            if let panel { created.addCloseButton(into: panel, at: CGPoint(x: 420, y: 660)) }
+            scene = created
+        }
+    }
+}
+
+private enum OriginalAccountMode: Equatable { case login, register, createRole, session }
+private struct OriginalAccountField {
+    let id: String
+    let placeholder: String
+    let rect: CGRect
+    let secure: Bool
+    let value: Binding<String>
+}
+
+/// UIKit only supplies keyboard/editing; the panel, buttons and field skins are APK art.
+@MainActor struct OriginalAccountView: View {
+    @EnvironmentObject var store: GameStore
+    @Environment(\.dismiss) private var dismiss
+    var close: (() -> Void)? = nil
+    @State private var registering = false
+    @State private var username = ""
+    @State private var password = ""
+    @State private var confirmation = ""
+    @State private var roleName = ""
+    @State private var scene: OriginalAccountScene?
+    private var mode: OriginalAccountMode {
+        store.authenticated ? (store.roleID == 0 ? .createRole : .session) : registering ? .register : .login
+    }
+    private var fields: [OriginalAccountField] {
+        switch mode {
+        case .login, .register:
+            var result = [OriginalAccountField(id: "username", placeholder: "Tài khoản", rect: CGRect(x: 94, y: 430, width: 292, height: 42), secure: false, value: $username),
+                          OriginalAccountField(id: "password", placeholder: "Mật khẩu", rect: CGRect(x: 94, y: 362, width: 292, height: 42), secure: true, value: $password)]
+            if registering { result.append(OriginalAccountField(id: "confirmation", placeholder: "Nhập lại mật khẩu", rect: CGRect(x: 94, y: 294, width: 292, height: 42), secure: true, value: $confirmation)) }
+            return result
+        case .createRole:
+            return [OriginalAccountField(id: "role", placeholder: "Tên nhân vật", rect: CGRect(x: 94, y: 410, width: 292, height: 42), secure: false, value: $roleName)]
+        case .session: return []
+        }
+    }
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if let scene {
+                OriginalAccountHost(scene: scene, fields: fields, busy: store.busy, submit: submit)
+                    .aspectRatio(CGFloat(480) / 800, contentMode: .fit)
+            }
+        }
+        .navigationBarHidden(true)
+        .task {
+            guard scene == nil, let content = store.content else { return }
+            let created = OriginalAccountScene(content: content)
+            created.action = { callback in
+                switch callback {
+                case "submit": submit()
+                case "toggle": registering.toggle(); password = ""; confirmation = ""
+                case "close": closeView()
+                case "logout": store.logout(); password = ""; confirmation = ""
+                default: break
+                }
+            }
+            scene = created; render()
+        }
+        .onChange(of: mode) { _ in render() }
+    }
+    private func render() { scene?.configure(mode: mode, fields: fields, roleName: store.roleName) }
+    private func closeView() { if let close { close() } else { dismiss() } }
+    private func submit() {
+        guard !store.busy else { return }
+        let account = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch mode {
+        case .login, .register:
+            guard !account.isEmpty, !password.isEmpty else { store.error = "Nhập tài khoản và mật khẩu."; return }
+            if registering, password != confirmation { store.error = "Mật khẩu nhập lại chưa khớp."; return }
+            let secret = password, register = registering
+            store.perform {
+                try await store.login(username: account, password: secret, register: register)
+                password = ""; confirmation = ""
+                if store.world != nil { closeView() }
+            }
+        case .createRole:
+            let name = roleName.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { store.error = "Nhập tên nhân vật."; return }
+            store.perform { try await store.createRole(name: name); if store.world != nil { closeView() } }
+        case .session:
+            store.perform { try await store.refresh(); closeView() }
+        }
+    }
+}
+
+@MainActor private final class OriginalAccountScene: OriginalScene {
+    func configure(mode: OriginalAccountMode, fields: [OriginalAccountField], roleName: String) {
+        removeAllChildren(); bindings.removeAll(); addEntryBackground()
+        if let texture = sprites.texture(sheet: "UI/Login_otherbg.plist", frame: "DL_BG") {
+            let panel = SKSpriteNode(texture: texture); panel.position = CGPoint(x: 240, y: 400); panel.zPosition = 1; addChild(panel)
+        }
+        let title = mode == .login ? "Đăng nhập" : mode == .register ? "Đăng ký" : mode == .createRole ? "Tạo nhân vật" : "Tài khoản"
+        addText(title, at: CGPoint(x: 240, y: 624), size: 28)
+        for field in fields {
+            if let image = sprites.content.image("UI/Login/tmp/orange_edit.png") {
+                let skin = SKSpriteNode(texture: SKTexture(image: image))
+                skin.centerRect = CGRect(x: 0.35, y: 0.35, width: 0.3, height: 0.3)
+                skin.size = CGSize(width: field.rect.width + 24, height: field.rect.height + 12)
+                skin.position = CGPoint(x: field.rect.midX, y: field.rect.midY); skin.zPosition = 2; addChild(skin)
+            }
+        }
+        if mode == .session {
+            addText(roleName, at: CGPoint(x: 240, y: 470), size: 24)
+            addText("S2 · Tam Quốc Bùm Chíu", at: CGPoint(x: 240, y: 420), size: 20)
+            addButton("Đồng bộ", callback: "submit", at: CGPoint(x: 240, y: 350))
+            addButton("Đăng xuất", callback: "logout", at: CGPoint(x: 240, y: 282))
+        } else {
+            addButton(mode == .createRole ? "Vào thành" : title, callback: "submit", at: CGPoint(x: 240, y: mode == .register ? 212 : 282))
+            if mode != .createRole { addButton(mode == .login ? "Đăng ký" : "Đăng nhập", callback: "toggle", at: CGPoint(x: 240, y: mode == .register ? 144 : 214)) }
+        }
+        addCloseButton(into: self, at: CGPoint(x: 414, y: 650))
+    }
+    private func addText(_ text: String, at point: CGPoint, size: CGFloat) {
+        let label = SKLabelNode(fontNamed: sprites.fontName("fonts/FZCuYuan-M03.ttf"))
+        label.text = text; label.fontSize = size; label.fontColor = UIColor(red: 1, green: 0.97, blue: 0.68, alpha: 1)
+        label.position = point; label.verticalAlignmentMode = .center; label.zPosition = 3; addChild(label)
+    }
+    private func addButton(_ title: String, callback: String, at point: CGPoint) {
+        guard let texture = sprites.texture(sheet: "UI/tongyong_Button.plist", frame: "TYAN_1A") else { return }
+        let button = SKSpriteNode(texture: texture); button.position = point; button.zPosition = 3
+        button.userData = ["callback": callback]; button.name = callback; addChild(button); bindings[callback] = button
+        let label = SKLabelNode(fontNamed: sprites.fontName("fonts/FZCuYuan-M03.ttf"))
+        label.text = title; label.fontSize = 20; label.verticalAlignmentMode = .center; label.zPosition = 1; button.addChild(label)
+    }
+}
+
+@MainActor private struct OriginalAccountHost: UIViewRepresentable {
+    let scene: OriginalAccountScene
+    let fields: [OriginalAccountField]
+    let busy: Bool
+    let submit: () -> Void
+    func makeUIView(context: Context) -> OriginalAccountSKView {
+        let view = OriginalAccountSKView(); view.presentScene(scene); return view
+    }
+    func updateUIView(_ view: OriginalAccountSKView, context: Context) {
+        view.setFields(fields, busy: busy, submit: submit)
+    }
+    static func dismantleUIView(_ view: OriginalAccountSKView, coordinator: ()) { view.endEditing(true) }
+}
+
+@MainActor private final class OriginalAccountSKView: SKView, UITextFieldDelegate {
+    private var inputs: [String: UITextField] = [:]
+    private var definitions: [OriginalAccountField] = []
+    private var submit: (() -> Void)?
+    func setFields(_ fields: [OriginalAccountField], busy: Bool, submit: @escaping () -> Void) {
+        self.submit = submit; definitions = fields
+        for key in Array(inputs.keys) where !fields.contains(where: { $0.id == key }) { inputs.removeValue(forKey: key)?.removeFromSuperview() }
+        for (index, definition) in fields.enumerated() {
+            let field: UITextField
+            if let existing = inputs[definition.id] { field = existing }
+            else {
+                field = UITextField(); field.accessibilityIdentifier = definition.id; field.delegate = self
+                field.borderStyle = .none; field.backgroundColor = .clear; field.textColor = .white
+                field.autocapitalizationType = .none; field.autocorrectionType = .no; field.spellCheckingType = .no
+                field.isSecureTextEntry = definition.secure; field.textContentType = definition.secure ? .password : definition.id == "username" ? .username : .nickname
+                field.addTarget(self, action: #selector(changed(_:)), for: .editingChanged)
+                inputs[definition.id] = field; addSubview(field)
+            }
+            if field.text != definition.value.wrappedValue { field.text = definition.value.wrappedValue }
+            field.attributedPlaceholder = NSAttributedString(string: definition.placeholder, attributes: [.foregroundColor: UIColor(white: 1, alpha: 0.7)])
+            field.isEnabled = !busy; field.returnKeyType = index + 1 < fields.count ? .next : .go
+        }
+        setNeedsLayout()
+    }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let scene, bounds.width > 0, bounds.height > 0 else { return }
+        let ratio = min(bounds.width / scene.size.width, bounds.height / scene.size.height)
+        for definition in definitions {
+            guard let field = inputs[definition.id] else { continue }
+            let topLeft = scene.convertPoint(toView: CGPoint(x: definition.rect.minX, y: definition.rect.maxY))
+            let bottomRight = scene.convertPoint(toView: CGPoint(x: definition.rect.maxX, y: definition.rect.minY))
+            field.frame = CGRect(x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y)
+            let name = (scene as? OriginalScene)?.sprites.fontName("fonts/FZCuYuan-M03.ttf") ?? "ArialMT"
+            field.font = UIFont(name: name, size: 22 * ratio) ?? .systemFont(ofSize: 22 * ratio)
+        }
+    }
+    @objc private func changed(_ field: UITextField) {
+        guard let definition = definitions.first(where: { inputs[$0.id] === field }) else { return }
+        definition.value.wrappedValue = field.text ?? ""
+    }
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        if let index = definitions.firstIndex(where: { inputs[$0.id] === textField }), index + 1 < definitions.count {
+            inputs[definitions[index + 1].id]?.becomeFirstResponder()
+        } else { endEditing(true); submit?() }
+        return false
     }
 }
 

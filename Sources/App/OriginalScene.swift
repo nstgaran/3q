@@ -60,7 +60,9 @@ private struct CCBDocument: Decodable {
     func plist(_ name: String) -> [String: Any]? {
         guard !name.hasPrefix("/"), !name.split(separator: "/").contains("..") else { return nil }
         if let stored = sheets[name] { return stored }
-        guard let data = try? Data(contentsOf: content.root.appendingPathComponent("assets/" + name)),
+        let localized = content.root.appendingPathComponent("localized/" + name)
+        let url = FileManager.default.fileExists(atPath: localized.path) ? localized : content.root.appendingPathComponent("assets/" + name)
+        guard let data = try? Data(contentsOf: url),
               let result = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return nil }
         sheets[name] = result; return result
     }
@@ -152,7 +154,12 @@ private struct CCBDocument: Decodable {
     }
     private func build(_ spec: CCBNode, container: CGSize, document: CCBDocument, stack: Set<String>) -> SKNode {
         let node = SKNode()
-        let localSize = size(spec.numbers("preferedSize", spec.numbers("contentSize", [0, 0, 0])), parent: container)
+        let frame = spec.value("displayFrame")?.values ?? spec.value("normalSpriteFrame")?.values ?? spec.value("spriteFrame")?.values
+        let texture: SKTexture? = frame.flatMap { $0.count == 2 ? sprites.texture(sheet: $0[0].string, frame: $0[1].string) : nil }
+        var localSize = size(spec.numbers("preferedSize", spec.numbers("contentSize", [0, 0, 0])), parent: container)
+        // Cocos sprites/menu items acquire their contentSize from the sprite frame.
+        // Their children use that size, even when CCBI doesn't serialize it.
+        if localSize == .zero, let texture { localSize = texture.size() }
         node.userData = ["contentWidth": localSize.width, "contentHeight": localSize.height]
         node.position = point(spec.numbers("position", [0, 0, 0]), parent: container)
         let scale = spec.numbers("scale", [1, 1, 0]); node.xScale = scale[0]; node.yScale = scale[1]
@@ -161,8 +168,7 @@ private struct CCBDocument: Decodable {
         let origin = SKNode(); origin.name = "ccbContent"; node.addChild(origin)
         let anchor = spec.numbers("anchorPoint", [0.5, 0.5])
         if spec.number("ignoreAnchorPointForPosition", 0) == 0 { origin.position = CGPoint(x: -localSize.width * anchor[0], y: -localSize.height * anchor[1]) }
-        let frame = spec.value("displayFrame")?.values ?? spec.value("normalSpriteFrame")?.values ?? spec.value("spriteFrame")?.values
-        if let frame, frame.count == 2, let texture = sprites.texture(sheet: frame[0].string, frame: frame[1].string) {
+        if let texture {
             let art = SKSpriteNode(texture: texture); art.anchorPoint = CGPoint(x: anchor[0], y: anchor[1]); art.name = "art"
             if spec.cls == "CCScale9Sprite", localSize.width > 0, localSize.height > 0 {
                 let textureSize = texture.size()
@@ -184,12 +190,36 @@ private struct CCBDocument: Decodable {
             let flip = spec.numbers("flip", [0, 0]); art.xScale = flip[0] == 0 ? 1 : -1; art.yScale = flip[1] == 0 ? 1 : -1
             node.addChild(art)
         }
+        if spec.cls == "CCLayerColor", localSize.width > 0, localSize.height > 0 {
+            let rgb = spec.numbers("color", [0, 0, 0])
+            if rgb.count == 3 {
+                let fill = SKSpriteNode(color: UIColor(red: rgb[0] / 255, green: rgb[1] / 255, blue: rgb[2] / 255, alpha: 1), size: localSize)
+                fill.anchorPoint = .zero; origin.addChild(fill)
+            }
+        }
         if spec.cls.contains("Label") {
             let fontPath = spec.value("fontName")?.string ?? ""
             let label = SKLabelNode(fontNamed: sprites.fontName(fontPath)); label.text = spec.value("string")?.string ?? spec.value("title")?.string ?? ""
-            label.fontSize = spec.number("fontSize", 20); label.verticalAlignmentMode = .center
+            label.fontSize = spec.number("fontSize", 20)
             let rgb = spec.numbers("color", [255, 255, 255]); if rgb.count == 3 { label.fontColor = UIColor(red: rgb[0] / 255, green: rgb[1] / 255, blue: rgb[2] / 255, alpha: 1) }
-            let alignment = Int(spec.number("horizontalAlignment", 1)); label.horizontalAlignmentMode = alignment == 0 ? .left : alignment == 2 ? .right : .center
+            let dimensions = size(spec.numbers("dimensions", [0, 0, 0]), parent: container)
+            if dimensions.width > 0 {
+                let alignment = Int(spec.number("horizontalAlignment", 1))
+                label.horizontalAlignmentMode = alignment == 0 ? .left : alignment == 2 ? .right : .center
+                label.preferredMaxLayoutWidth = dimensions.width; label.numberOfLines = 0
+                label.position.x = -anchor[0] * dimensions.width + (alignment == 0 ? 0 : alignment == 2 ? dimensions.width : dimensions.width / 2)
+            } else {
+                // Alignment applies *inside* a label's bounds. An autosized label
+                // anchored at 0.5 is centered, even if horizontalAlignment is left.
+                label.horizontalAlignmentMode = anchor[0] == 0 ? .left : anchor[0] == 1 ? .right : .center
+            }
+            if dimensions.height > 0 {
+                let alignment = Int(spec.number("verticalAlignment", 1))
+                label.verticalAlignmentMode = alignment == 0 ? .top : alignment == 2 ? .bottom : .center
+                label.position.y = -anchor[1] * dimensions.height + (alignment == 0 ? dimensions.height : alignment == 2 ? 0 : dimensions.height / 2)
+            } else {
+                label.verticalAlignmentMode = anchor[1] == 0 ? .bottom : anchor[1] == 1 ? .top : .center
+            }
             label.name = "text"; node.addChild(label)
         }
         if let callback = spec.value("block")?.values.first?.string ?? spec.value("ccControl")?.values.first?.string, !callback.isEmpty { node.userData?["callback"] = callback }
@@ -218,6 +248,38 @@ private struct CCBDocument: Decodable {
             }
         }
         return node
+    }
+    /// Original .8089 sprite groups also back the entry screen; they are not CCB children.
+    func addSpriteGroup(_ file: String, into parent: SKNode) {
+        guard !file.hasPrefix("/"), !file.split(separator: "/").contains(".."),
+              let data = try? Data(contentsOf: sprites.content.root.appendingPathComponent("assets/" + file)),
+              let text = String(data: data, encoding: .isoLatin1),
+              let regex = try? NSRegularExpression(pattern: "<begin=Sprite>([\\s\\S]*?)<end>") else { return }
+        let source = text as NSString
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: source.length)) {
+            var values: [String: String] = [:]
+            for line in source.substring(with: match.range(at: 1)).split(whereSeparator: \.isNewline) {
+                let pair = (line.split(separator: ";", maxSplits: 1).first ?? "").split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+                if pair.count == 2 { values[pair[0]] = pair[1] }
+            }
+            guard let path = values["path"], let image = sprites.content.image(path) else { continue }
+            let sprite = SKSpriteNode(texture: SKTexture(image: image)); sprite.anchorPoint = .zero
+            sprite.position = CGPoint(x: Double(values["src_x"] ?? "0") ?? 0, y: Double(values["src_y"] ?? "0") ?? 0)
+            sprite.xScale = CGFloat(Double(values["scale_x"] ?? "1") ?? 1); sprite.yScale = CGFloat(Double(values["scale_y"] ?? "1") ?? 1)
+            parent.addChild(sprite)
+        }
+    }
+    func addEntryBackground() {
+        let background = SKNode(); background.name = "LoginBack"; background.zPosition = -100; addChild(background)
+        for (index, file) in [8, 7, 6, 5, 2, 4, 3, 0, 9, 1].enumerated() {
+            let layer = SKNode(); layer.zPosition = CGFloat(index); background.addChild(layer)
+            addSpriteGroup("LoginBack/Move\(file).8089", into: layer)
+        }
+    }
+    func addCloseButton(into parent: SKNode, at point: CGPoint) {
+        guard let texture = sprites.texture(sheet: "UI/IphoneLogin_Button.plist", frame: "DLclose_01") else { return }
+        let button = SKSpriteNode(texture: texture); button.position = point; button.zPosition = 20
+        button.userData = ["callback": "close"]; parent.addChild(button)
     }
     func updateLabels(_ values: [String: String]) { for (name, value) in values { (bindings[name]?.childNode(withName: "text") as? SKLabelNode)?.text = value } }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {

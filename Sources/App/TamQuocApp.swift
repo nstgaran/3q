@@ -179,30 +179,8 @@ import SwiftUI
     }
 }
 @MainActor struct AccountView: View {
-    @EnvironmentObject var store: GameStore
-    @State private var username = ""
-    @State private var password = ""
-    @State private var newRoleName = ""
-    var body: some View {
-        Form {
-            if !store.authenticated {
-                Section("Tài khoản game") {
-                    TextField("Tài khoản", text: $username).textInputAutocapitalization(.never).disableAutocorrection(true)
-                    SecureField("Mật khẩu", text: $password)
-                    Button("Đăng nhập") { signIn(false) }.disabled(username.isEmpty || password.isEmpty)
-                    Button("Đăng ký") { signIn(true) }.disabled(username.isEmpty || password.isEmpty)
-                }
-            } else if store.roleID == 0 {
-                Section("Tạo nhân vật") { TextField("Tên nhân vật", text: $newRoleName); Button("Vào thành") { store.perform { try await store.createRole(name: newRoleName) } }.disabled(newRoleName.isEmpty) }
-            } else {
-                Section { Text(store.roleName); Text("S2 - Tam Quốc Bùm Chíu"); Button("Đồng bộ tiến độ") { store.perform { try await store.refresh() } }; Button("Đăng xuất", role: .destructive) { store.logout() } }
-            }
-        }.navigationTitle("Tài khoản")
-    }
-    private func signIn(_ register: Bool) {
-        let u = username, p = password
-        store.perform { try await store.login(username: u, password: p, register: register); password = "" }
-    }
+    var close: (() -> Void)? = nil
+    var body: some View { OriginalAccountView(close: close) }
 }
 private func job(_ n: Int) -> String { ["Cung thủ", "Pháp sư", "Quân sư", "Pháo thủ"].indices.contains(n) ? ["Cung thủ", "Pháp sư", "Quân sư", "Pháo thủ"][n] : "Tướng" }
 private func quality(_ n: Int) -> String { [1: "Lục", 2: "Lam", 3: "Tím", 4: "Vàng", 5: "Thần", 6: "Đỏ", 7: "Đỏ +1", 8: "Đỏ +2"][n] ?? "Phẩm chất \(n)" }

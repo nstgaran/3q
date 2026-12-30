@@ -14,6 +14,7 @@ BUILD_DEVICE_IPA="${BUILD_DEVICE_IPA:-1}"
 log 'Preparing and verifying game resources'
 python3 -u prepare-resources.py
 python3 check-scene-models.py
+python3 check-login-resources.py
 
 if [[ "${SKIP_SWIFT_TESTS:-0}" != "1" ]]; then
   log 'Running Swift protocol tests'

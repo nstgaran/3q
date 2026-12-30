@@ -39,11 +39,21 @@ final class GameContent {
             "scenes/MainMenu.ccbi.json",
             "scenes/MainMenubuildingCCB.ccbi.json",
             "textures/index.json",
-            "assets/MainMoveNode/Move0.8089"
+            "assets/MainMoveNode/Move0.8089",
+            "assets/LoginBack/Main.8089",
+            "assets/LoginBack/Move8.8089"
         ]
         for resource in requiredResources {
             guard FileManager.default.fileExists(atPath: root.appendingPathComponent(resource).path) else {
                 throw WireError.invalid("Thiếu tài nguyên giao diện: \(resource)")
+            }
+        }
+        let localized = try JSONDecoder().decode([ContentManifest.Entry].self, from: Data(contentsOf: root.appendingPathComponent("localized/manifest.json")))
+        for entry in localized {
+            guard !entry.path.hasPrefix("/"), !entry.path.split(separator: "/").contains(".."),
+                  let data = try? Data(contentsOf: root.appendingPathComponent("localized/" + entry.path)),
+                  data.count == entry.bytes, Self.hash(data) == entry.sha256 else {
+                throw WireError.invalid("Tài nguyên Việt không khớp: \(entry.path)")
             }
         }
         let manifest = try JSONDecoder().decode(ContentManifest.self, from: Data(contentsOf: root.appendingPathComponent("manifest.json")))
@@ -61,7 +71,8 @@ final class GameContent {
     func image(_ relative: String) -> UIImage? {
         guard !relative.isEmpty, !relative.hasPrefix("/"), !relative.split(separator: "/").contains("..") else { return nil }
         if let cached = images.object(forKey: relative as NSString) { return cached }
-        let file = relative.hasSuffix(".pvr.ccz") ? root.appendingPathComponent("textures").appendingPathComponent(relative + ".png") : root.appendingPathComponent("assets").appendingPathComponent(relative)
+        let localized = root.appendingPathComponent("localized/" + relative + (relative.hasSuffix(".pvr.ccz") ? ".png" : ""))
+        let file = FileManager.default.fileExists(atPath: localized.path) ? localized : relative.hasSuffix(".pvr.ccz") ? root.appendingPathComponent("textures").appendingPathComponent(relative + ".png") : root.appendingPathComponent("assets").appendingPathComponent(relative)
         guard let image = UIImage(contentsOfFile: file.path) else { return nil }
         images.setObject(image, forKey: relative as NSString, cost: Int(image.size.width * image.size.height * 4)); return image
     }
