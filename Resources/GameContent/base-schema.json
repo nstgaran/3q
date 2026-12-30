@@ -1,0 +1,386 @@
+{
+  "source": "ROLE_BASE_INFO::writeNoEnd @ 0x11be00c in verified QMZG 1.1.10",
+  "bytes": 278,
+  "fields": [
+    {
+      "offset": 0,
+      "bytes": 1,
+      "wire": 0
+    },
+    {
+      "offset": 4,
+      "bytes": 4,
+      "wire": 1
+    },
+    {
+      "offset": 8,
+      "bytes": 4,
+      "wire": 5
+    },
+    {
+      "offset": 12,
+      "bytes": 4,
+      "wire": 9
+    },
+    {
+      "offset": 16,
+      "bytes": 4,
+      "wire": 13
+    },
+    {
+      "offset": 20,
+      "bytes": 2,
+      "wire": 17
+    },
+    {
+      "offset": 22,
+      "bytes": 1,
+      "wire": 19
+    },
+    {
+      "offset": 24,
+      "bytes": 4,
+      "wire": 20
+    },
+    {
+      "offset": 28,
+      "bytes": 1,
+      "wire": 24
+    },
+    {
+      "offset": 29,
+      "bytes": 1,
+      "wire": 25
+    },
+    {
+      "offset": 32,
+      "bytes": 4,
+      "wire": 26
+    },
+    {
+      "offset": 36,
+      "bytes": 2,
+      "wire": 30
+    },
+    {
+      "offset": 38,
+      "bytes": 2,
+      "wire": 32
+    },
+    {
+      "offset": 40,
+      "bytes": 2,
+      "wire": 34
+    },
+    {
+      "offset": 44,
+      "bytes": 4,
+      "wire": 36
+    },
+    {
+      "offset": 48,
+      "bytes": 4,
+      "wire": 40
+    },
+    {
+      "offset": 52,
+      "bytes": 1,
+      "wire": 44
+    },
+    {
+      "offset": 56,
+      "bytes": 4,
+      "wire": 45
+    },
+    {
+      "offset": 60,
+      "bytes": 4,
+      "wire": 49
+    },
+    {
+      "offset": 64,
+      "bytes": 4,
+      "wire": 53
+    },
+    {
+      "offset": 68,
+      "bytes": 4,
+      "wire": 57
+    },
+    {
+      "offset": 72,
+      "bytes": 4,
+      "wire": 61
+    },
+    {
+      "offset": 76,
+      "bytes": 4,
+      "wire": 65
+    },
+    {
+      "offset": 80,
+      "bytes": 4,
+      "wire": 69
+    },
+    {
+      "offset": 84,
+      "bytes": 4,
+      "wire": 73
+    },
+    {
+      "offset": 88,
+      "bytes": 1,
+      "wire": 77
+    },
+    {
+      "offset": 92,
+      "bytes": 4,
+      "wire": 78
+    },
+    {
+      "offset": 96,
+      "bytes": 4,
+      "wire": 82
+    },
+    {
+      "offset": 100,
+      "bytes": 4,
+      "wire": 86
+    },
+    {
+      "offset": 104,
+      "bytes": 4,
+      "wire": 90
+    },
+    {
+      "offset": 108,
+      "bytes": 4,
+      "wire": 94
+    },
+    {
+      "offset": 112,
+      "bytes": 4,
+      "wire": 98
+    },
+    {
+      "offset": 116,
+      "bytes": 4,
+      "wire": 102
+    },
+    {
+      "offset": 120,
+      "bytes": 4,
+      "wire": 106
+    },
+    {
+      "offset": 124,
+      "bytes": 4,
+      "wire": 110
+    },
+    {
+      "offset": 128,
+      "bytes": 4,
+      "wire": 114
+    },
+    {
+      "offset": 132,
+      "bytes": 4,
+      "wire": 118
+    },
+    {
+      "offset": 136,
+      "bytes": 4,
+      "wire": 122
+    },
+    {
+      "offset": 140,
+      "bytes": 4,
+      "wire": 126
+    },
+    {
+      "offset": 144,
+      "bytes": 4,
+      "wire": 130
+    },
+    {
+      "offset": 148,
+      "bytes": 4,
+      "wire": 134
+    },
+    {
+      "offset": 152,
+      "bytes": 4,
+      "wire": 138
+    },
+    {
+      "offset": 156,
+      "bytes": 4,
+      "wire": 142
+    },
+    {
+      "offset": 160,
+      "bytes": 4,
+      "wire": 146
+    },
+    {
+      "offset": 164,
+      "bytes": 4,
+      "wire": 150
+    },
+    {
+      "offset": 168,
+      "bytes": 4,
+      "wire": 154
+    },
+    {
+      "offset": 172,
+      "bytes": 4,
+      "wire": 158
+    },
+    {
+      "offset": 176,
+      "bytes": 4,
+      "wire": 162
+    },
+    {
+      "offset": 180,
+      "bytes": 4,
+      "wire": 166
+    },
+    {
+      "offset": 184,
+      "bytes": 4,
+      "wire": 170
+    },
+    {
+      "offset": 188,
+      "bytes": 4,
+      "wire": 174
+    },
+    {
+      "offset": 192,
+      "bytes": 4,
+      "wire": 178
+    },
+    {
+      "offset": 196,
+      "bytes": 4,
+      "wire": 182
+    },
+    {
+      "offset": 200,
+      "bytes": 4,
+      "wire": 186
+    },
+    {
+      "offset": 204,
+      "bytes": 4,
+      "wire": 190
+    },
+    {
+      "offset": 208,
+      "bytes": 4,
+      "wire": 194
+    },
+    {
+      "offset": 212,
+      "bytes": 4,
+      "wire": 198
+    },
+    {
+      "offset": 216,
+      "bytes": 4,
+      "wire": 202
+    },
+    {
+      "offset": 220,
+      "bytes": 4,
+      "wire": 206
+    },
+    {
+      "offset": 224,
+      "bytes": 4,
+      "wire": 210
+    },
+    {
+      "offset": 228,
+      "bytes": 4,
+      "wire": 214
+    },
+    {
+      "offset": 232,
+      "bytes": 4,
+      "wire": 218
+    },
+    {
+      "offset": 236,
+      "bytes": 4,
+      "wire": 222
+    },
+    {
+      "offset": 240,
+      "bytes": 4,
+      "wire": 226
+    },
+    {
+      "offset": 244,
+      "bytes": 4,
+      "wire": 230
+    },
+    {
+      "offset": 248,
+      "bytes": 4,
+      "wire": 234
+    },
+    {
+      "offset": 252,
+      "bytes": 4,
+      "wire": 238
+    },
+    {
+      "offset": 256,
+      "bytes": 4,
+      "wire": 242
+    },
+    {
+      "offset": 260,
+      "bytes": 4,
+      "wire": 246
+    },
+    {
+      "offset": 264,
+      "bytes": 4,
+      "wire": 250
+    },
+    {
+      "offset": 268,
+      "bytes": 4,
+      "wire": 254
+    },
+    {
+      "offset": 272,
+      "bytes": 4,
+      "wire": 258
+    },
+    {
+      "offset": 276,
+      "bytes": 4,
+      "wire": 262
+    },
+    {
+      "offset": 280,
+      "bytes": 4,
+      "wire": 266
+    },
+    {
+      "offset": 284,
+      "bytes": 4,
+      "wire": 270
+    },
+    {
+      "offset": 288,
+      "bytes": 4,
+      "wire": 274
+    }
+  ]
+}

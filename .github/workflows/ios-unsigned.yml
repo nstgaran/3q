@@ -1,0 +1,19 @@
+name: Build iOS IPA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test protocol, build and package unsigned IPA
+        run: bash build-unsigned.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TamQuocBumChiu-iOS-unsigned
+          path: build/TamQuocBumChiu-iOS-1.1.10-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
