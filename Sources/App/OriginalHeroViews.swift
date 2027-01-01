@@ -108,7 +108,7 @@ private struct GameDecision {
                 let count = store.world?.items.filter { $0.config == config }.reduce(0) { $0 + $1.count } ?? 0
                 return OriginalCollectionRow(id: String(config), template: "BagStuff", height: 160,
                     labels: ["StuffName": content.itemName(config), "StuffNum": "×\(count)", "desc": content.item(config)?.info ?? ""],
-                    images: ["Icon": content.item(config)?.icon ?? ""], hidden: ["sale", "saleTXT"], disabled: count == 0 ? ["Icon", "StongButton"] : [])
+                    images: ["Icon": content.item(config)?.icon ?? ""], hidden: ["sale", "saleTXT"], selectable: count > 0)
             }
         case .equipment:
             return (store.world?.items ?? []).filter { content.equipment($0.config) != nil && ($0.owner == 0 || $0.owner == heroID) }
@@ -119,7 +119,7 @@ private struct GameDecision {
                                  "WeaponHeroTips": "", "WeaponHero": item.owner == heroID ? "Đang mặc" : "Trong túi", "Price": "", "PriceText": "",
                                  "WeaponValueType": "", "pinjie": "Bậc", "pinjieValue": String(content.equipment(item.config)?.tier ?? 0), "zbLabel": "Xem"],
                         images: ["Icon": content.item(item.config)?.icon ?? ""],
-                        hidden: ["StongButton", "sxBtn", "miPromote", "qhLabel", "sxLabel", "lblPromote", "zhuangbei", "spPromotion"])
+                        hidden: ["StongButton", "sxBtn", "miPromote", "qhLabel", "sxLabel", "lblPromote", "zhuangbei", "spPromotion", "xingxing"])
                 }
         case .formation:
             return store.availableSlots(for: hero).map { slot in
@@ -128,7 +128,7 @@ private struct GameDecision {
                 return OriginalCollectionRow(id: String(slot), template: "BagStuff", height: 160,
                     labels: ["StuffName": "Vị trí \(slot)", "StuffNum": "", "desc": occupant?.id == heroID ? "Tướng đang ở vị trí này" : name],
                     images: ["Icon": occupant.flatMap { content.hero($0.config)?.head } ?? ""],
-                    hidden: ["sale", "saleTXT"] + (occupant == nil ? ["Icon"] : []))
+                    hidden: ["sale", "saleTXT"] + (occupant == nil ? ["Icon"] : []), selectable: occupant?.id != heroID)
             }
         }
     }

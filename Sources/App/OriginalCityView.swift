@@ -357,6 +357,7 @@ struct OriginalCollectionRow: Equatable {
     var images: [String: String] = [:]
     var hidden: [String] = []
     var disabled: [String] = []
+    var selectable = true
 }
 
 @MainActor struct OriginalCollectionView: View {
@@ -609,8 +610,8 @@ struct OriginalCollectionRow: Equatable {
         updateLabels(["HeroAbility": ""])
         if let label = childNode(withName: "selectionTitle") as? SKLabelNode { label.text = title; return }
         let label = SKLabelNode(fontNamed: sprites.fontName("fonts/FZCuYuan-M03.ttf"))
-        label.name = "selectionTitle"; label.text = title; label.fontSize = 22; label.position = CGPoint(x: 240, y: 625); label.zPosition = 30
-        addChild(label); addCloseButton(into: self, at: CGPoint(x: 442, y: 635))
+        label.name = "selectionTitle"; label.text = title; label.fontSize = 22; label.position = CGPoint(x: 240, y: 690); label.zPosition = 30
+        addChild(label); addCloseButton(into: self, at: CGPoint(x: 442, y: 695))
     }
 
     func populate(rows: [OriginalCollectionRow], silver: Int, gems: Int) {
@@ -632,6 +633,7 @@ struct OriginalCollectionRow: Equatable {
                                     y: viewportHeight - CGFloat(index / columns + 1) * row.height)
             totalHeight = CGFloat(index / columns + 1) * row.height
             updateLabels(row.labels)
+            for name in row.labels.keys where !name.contains("/") { bindings[name]?.zPosition = 20 }
             cell.enumerateChildNodes(withName: "//*") { node, _ in
                 if let label = node as? SKLabelNode, label.text == "详情" {
                     label.text = self.pendingSelectionTitle == nil ? "Xem" : "Chọn"
@@ -648,13 +650,15 @@ struct OriginalCollectionRow: Equatable {
                     art.size = CGSize(width: image.size.width * factor, height: image.size.height * factor)
                 }
             }
-            rebind(cell, callback: "row:" + row.id)
+            rebind(cell, callback: row.selectable ? "row:" + row.id : "disabled")
+            cell.alpha = row.selectable ? 1 : 0.5
             for name in row.disabled {
                 bindings[name]?.alpha = 0.4
                 bindings[name]?.userData?["callback"] = "disabled"
             }
         }
         bindings = screenBindings
+        if pendingSelectionTitle != nil { updateLabels(["Page": "\(rows.count) mục"]) }
         list.position.y = min(max(0, totalHeight - viewportHeight), oldOffset)
     }
 
