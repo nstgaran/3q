@@ -3,6 +3,42 @@ import XCTest
 @testable import TQCore
 
 final class WireTests: XCTestCase {
+    func testHeroEquipmentPreviewUsesSerializerFixture() throws {
+        let schema = try JSONDecoder().decode(BaseSchema.self, from: fixture("base-schema.json"))
+        let world = try GameWorld.read(fixture("hero-progression.bin"), schema: schema)
+        XCTAssertEqual(world.items.count, 3)
+        XCTAssertEqual(world.items[0].id, 9007199254740993)
+        XCTAssertEqual(world.items[1].owner, world.items[0].id)
+        XCTAssertEqual(world.items[1].config, 111000)
+        XCTAssertEqual(world.items[2].config, 800)
+        XCTAssertEqual(world.items[2].count, 8)
+        XCTAssertEqual(world.mail.first?.title, "Thư Việt")
+    }
+    func testRefinedTreasureDoesNotShiftFollowingItemOrMail() throws {
+        let original = try fixture("world110.bin")
+        let itemStart = 278 + 4
+        let plain = Data(original[itemStart..<itemStart + 108])
+        var vector = WireWriter(); vector.int(4)
+        for level in 1...4 { vector.int(level); vector.int(level * 7) }
+        let refined = Data(plain.prefix(48)) + vector.data + Data(plain.suffix(56))
+        var stream = WireReader(refined + plain)
+        let first = try OwnedItem.read(&stream), second = try OwnedItem.read(&stream)
+        try stream.end()
+        XCTAssertEqual(first.refinements.map(\.level), [1,2,3,4])
+        XCTAssertEqual(first.refinements.map(\.exp), [7,14,21,28])
+        XCTAssertEqual(first.id, second.id)
+        XCTAssertEqual(second.refinements.count, 0)
+        let schema = try JSONDecoder().decode(BaseSchema.self, from: fixture("base-schema.json"))
+        let changed = Data(original.prefix(itemStart)) + refined + Data(original.dropFirst(itemStart + 108))
+        let world = try GameWorld.read(changed, schema: schema)
+        XCTAssertEqual(world.items.first?.refinements.count, 4)
+        XCTAssertEqual(world.mail.first?.title, "Thư Việt")
+        var truncated = WireReader(Data(refined.dropLast()))
+        XCTAssertThrowsError(try OwnedItem.read(&truncated))
+        var invalid = WireWriter(); invalid.int(-1)
+        var malformed = WireReader(Data(plain.prefix(48)) + invalid.data + Data(plain.suffix(56)))
+        XCTAssertThrowsError(try OwnedItem.read(&malformed))
+    }
     func testOriginalNativeBattleTimeline() throws {
         let data = try fixture("battle-native.bin"), replay = try BattleReplay.read(data)
         XCTAssertEqual(replay.target, 7); XCTAssertTrue(replay.won)

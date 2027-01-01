@@ -16,7 +16,7 @@ do {
     let node = try decoder.decode(CCBNode.self, from: Data(#"{"cls":"CCNode","binding":"","props":[{"name":"scale","type":7,"value":1}],"animations":[],"children":[]}"#.utf8))
     assert(node.numbers("scale", [0,0,0]) == [1,1,0], "Uniform scale must have both axes")
     assert(node.numbers("position", [0,0,0]) == [0,0,0])
-    let layouts = ["GameEnter", "MainMenu", "MenuButton", "BagHeroLayer", "BagHero", "BagLayer", "BagStuff", "RewardLayer", "EmailCCB", "EmailOpenLayer", "TaskLayer", "RewardCCB", "PvpLayer", "PvpEnemyInfoCCB1", "RecruitLayerWithAnimation", "Activity_month", "Activity_MonthCCB", "Activity_ContinuousLoginLayer", "Activity_ContinuousLoginCCB"]
+    let layouts = ["GameEnter", "MainMenu", "MenuButton", "BagHeroLayer", "BagHero", "BagLayer", "BagStuff", "RewardLayer", "EmailCCB", "EmailOpenLayer", "TaskLayer", "RewardCCB", "PvpLayer", "PvpEnemyInfoCCB1", "RecruitLayerWithAnimation", "Activity_month", "Activity_MonthCCB", "Activity_ContinuousLoginLayer", "Activity_ContinuousLoginCCB", "FightHeroDetail", "FightHeroDetail1", "FightHeroDetail3", "WeaponInfo", "WeaponInfoDetail1", "WeaponInfoDetail2", "BagWeapon", "RewardItemInfoCCB"]
     var nodes = 0
     func visit(_ node: CCBNode) {
         nodes += 1

@@ -8,6 +8,7 @@ import SwiftUI
     @Published var roleID = 0
     @Published var authenticated = false
     @Published var busy = false
+    @Published var nativeFeedbackOwners = 0
     @Published var error: String?
     @Published var notice: String?
     @Published var loginEvent: LoginEvent?
@@ -30,8 +31,23 @@ import SwiftUI
         network.onRuleError = { [weak self] message in self?.error = message }
     }
     func perform(_ action: @escaping @MainActor () async throws -> Void) {
+        guard uiSmokeScreen == nil else { error = "Chế độ kiểm tra giao diện không gửi lệnh chơi game."; return }
         guard !busy else { return }; busy = true; error = nil; notice = nil
         Task { defer { busy = false }; do { try await action() } catch { self.error = error.localizedDescription } }
+    }
+    var uiSmokeScreen: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("--ui-smoke") else { return nil }
+        if arguments.contains("--show-hero") { return "hero" }
+        if arguments.contains("--show-item") { return "item" }
+        return nil
+    }
+    func prepareUISmokeWorld() {
+        guard uiSmokeScreen != nil, world == nil, let content else { return }
+        do {
+            let file = Bundle.main.bundleURL.appendingPathComponent("ui-smoke-world.bin")
+            world = try GameWorld.read(Data(contentsOf: file), schema: content.schema)
+        } catch { self.error = "Không nạp được dữ liệu kiểm tra giao diện." }
     }
     private struct Auth: Decodable { let userId: Int; let token: String }
     private struct APIError: Decodable { let error: String }
@@ -104,16 +120,27 @@ import SwiftUI
     }
     func train(_ item: OwnedItem, tokenID: Int) async throws {
         guard [800, 801, 802].contains(tokenID) else { throw WireError.invalid("Đạo cụ luyện tướng không hợp lệ.") }
+        guard let current = world?.items.first(where: { $0.id == item.id }), content?.hero(current.config) != nil,
+              world?.items.contains(where: { $0.config == tokenID && $0.count > 0 }) == true else {
+            throw WireError.invalid("Không còn tướng hoặc đạo cụ để luyện.")
+        }
         var w = WireWriter(); w.long(item.id); w.int(tokenID); w.int(1); w.int(0)
         _ = try await network.request(opcode: 5000059, payload: w.data, reply: 5000004); try await refresh(); notice = "Đã luyện tướng."
     }
     func equip(_ equipment: OwnedItem, hero: OwnedItem) async throws {
+        guard let current = world?.items.first(where: { $0.id == equipment.id }), content?.equipment(current.config) != nil,
+              let owner = world?.items.first(where: { $0.id == hero.id }), content?.hero(owner.config) != nil,
+              current.owner == 0 else { throw WireError.invalid("Trang bị hoặc tướng đã thay đổi. Hãy chọn lại.") }
         var w = WireWriter(); w.long(hero.id); w.long(equipment.id); _ = try await network.request(opcode: 5000007, payload: w.data, reply: 5000004); try await refresh()
     }
     func unequip(_ item: OwnedItem) async throws {
+        guard let current = world?.items.first(where: { $0.id == item.id }), current.owner > 0,
+              content?.equipment(current.config) != nil else { throw WireError.invalid("Trang bị này chưa được mặc.") }
         var w = WireWriter(); w.long(item.id); _ = try await network.request(opcode: 5000065, payload: w.data, reply: 5000004); try await refresh()
     }
     func strengthen(_ item: OwnedItem) async throws {
+        guard let current = world?.items.first(where: { $0.id == item.id }), let cost = content?.upgradeCost(current),
+              (world?.silver ?? 0) >= cost else { throw WireError.invalid("Không đủ bạc hoặc chưa thể cường hóa.") }
         var w = WireWriter(); w.long(item.id); var r = WireReader(try await network.request(opcode: 5000023, payload: w.data)); _ = try r.long(); let status = try r.byte()
         if status == 0 { _ = try r.int() }; try r.end(); try await refresh()
         notice = [0: "Cường hóa thành công.", 1: "Cường hóa chưa thành công.", 2: "Không đủ bạc.", 3: "Đã đạt giới hạn trang bị.", 4: "Cần tăng cấp chủ công." ][status] ?? "Không thể cường hóa."

@@ -130,7 +130,9 @@ private struct CCBDocument: Decodable {
     required init?(coder: NSCoder) { fatalError("Use the content initializer") }
     func reportUISmokeReady(_ screen: String) {
         guard !smokeReported, ProcessInfo.processInfo.arguments.contains("--ui-smoke") else { return }
-        guard let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let arguments = ProcessInfo.processInfo.arguments
+        let expected = arguments.contains("--show-hero") ? "hero" : arguments.contains("--show-item") ? "item" : arguments.contains("--show-account") ? "account" : "entry"
+        guard screen == expected, let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let data = try JSONSerialization.data(withJSONObject: ["screen": screen, "nodes": children.count])

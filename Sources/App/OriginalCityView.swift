@@ -364,7 +364,7 @@ struct OriginalCollectionRow: Equatable {
     @Environment(\.dismiss) private var dismiss
     let kind: OriginalCollectionKind
     @State private var selectedMail: GameMail?
-    @State private var selectedHero: HeroDefinition?
+    @State private var selectedHero: OwnedItem?
     @State private var selectedItem: OwnedItem?
     @State private var selectedEnemy: ArenaEnemy?
 
@@ -465,11 +465,11 @@ struct OriginalCollectionRow: Equatable {
         .sheet(item: $selectedMail) { mail in
             OriginalMailView(mail: mail).environmentObject(store)
         }
-        .sheet(item: $selectedHero) { hero in
-            NavigationView { HeroDetail(hero: hero) }.environmentObject(store)
+        .fullScreenCover(item: $selectedHero) { hero in
+            OriginalHeroView(uid: hero.id).environmentObject(store)
         }
-        .sheet(item: $selectedItem) { item in
-            NavigationView { ItemDetailView(uid: item.id) }.environmentObject(store)
+        .fullScreenCover(item: $selectedItem) { item in
+            OriginalItemView(uid: item.id).environmentObject(store)
         }
         .task {
             if kind == .arena, store.authenticated, !store.busy {
@@ -499,9 +499,7 @@ struct OriginalCollectionRow: Equatable {
             switch kind {
             case .mail: selectedMail = store.world?.mail.first { String($0.id) == id }
             case .heroes:
-                if let item = store.world?.items.first(where: { String($0.id) == id }) {
-                    selectedHero = store.content?.hero(item.config)
-                }
+                selectedHero = store.world?.items.first { String($0.id) == id }
             case .bag: selectedItem = store.world?.items.first { String($0.id) == id }
             case .tasks:
                 if let value = Int(id) { store.perform { try await store.claimAchievement(value); try await store.refresh() } }
@@ -528,7 +526,7 @@ struct OriginalCollectionRow: Equatable {
     }
 }
 
-@MainActor private struct OriginalCollectionHost: UIViewRepresentable {
+@MainActor struct OriginalCollectionHost: UIViewRepresentable {
     let content: GameContent
     let kind: OriginalCollectionKind
     let rows: [OriginalCollectionRow]
@@ -536,6 +534,7 @@ struct OriginalCollectionRow: Equatable {
     let gems: Int
     let labels: [String: String]
     let action: (String) -> Void
+    var selectionTitle: String? = nil
 
     func makeUIView(context: Context) -> SKView {
         let view = SKView()
@@ -548,6 +547,7 @@ struct OriginalCollectionRow: Equatable {
         scene.action = action
         scene.populate(rows: rows, silver: silver, gems: gems)
         scene.updateLabels(labels)
+        scene.setSelectionTitle(selectionTitle)
     }
 }
 
@@ -561,6 +561,8 @@ struct OriginalCollectionRow: Equatable {
     private var pendingRows: [OriginalCollectionRow] = []
     private var pendingSilver = 0
     private var pendingGems = 0
+    private var menu: SKNode?
+    private var pendingSelectionTitle: String?
 
     init(content: GameContent, kind: OriginalCollectionKind) {
         self.kind = kind
@@ -572,7 +574,7 @@ struct OriginalCollectionRow: Equatable {
     override func didMove(to view: SKView) {
         guard children.isEmpty else { return }
         _ = load("UI/\(kind.layout.scene).ccb")
-        _ = load("UI/MenuButton.ccb")
+        menu = load("UI/MenuButton.ccb")
         bindings["nodeNoMail"]?.isHidden = true
         guard let viewport = bindings[kind.layout.viewport],
               let origin = viewport.childNode(withName: "ccbContent"),
@@ -589,6 +591,19 @@ struct OriginalCollectionRow: Equatable {
         origin.addChild(crop)
         crop.addChild(list)
         populate(rows: pendingRows, silver: pendingSilver, gems: pendingGems)
+        setSelectionTitle(pendingSelectionTitle)
+    }
+
+    func setSelectionTitle(_ title: String?) {
+        pendingSelectionTitle = title
+        guard viewportHeight > 0, let title else { return }
+        menu?.isHidden = true
+        for name in ["BagStuffBtn", "BagStoneBtn", "BagWeaponBtn", "BagPieceBtn", "PageDown", "PageUp", "TipPieceItem", "TipBagItem", "TipWeaponItem"] { bindings[name]?.isHidden = true }
+        updateLabels(["HeroAbility": ""])
+        if let label = childNode(withName: "selectionTitle") as? SKLabelNode { label.text = title; return }
+        let label = SKLabelNode(fontNamed: sprites.fontName("fonts/FZCuYuan-M03.ttf"))
+        label.name = "selectionTitle"; label.text = title; label.fontSize = 22; label.position = CGPoint(x: 240, y: 625); label.zPosition = 30
+        addChild(label); addCloseButton(into: self, at: CGPoint(x: 442, y: 635))
     }
 
     func populate(rows: [OriginalCollectionRow], silver: Int, gems: Int) {

@@ -1,14 +1,23 @@
 import Foundation
 
 public struct OwnedItem: Identifiable, Equatable {
+    public struct Refinement: Equatable { public let level: Int; public let exp: Int }
     public var id: UInt64; public var config: Int; public var owner: UInt64
     public var level: Int; public var count: Int; public var position: Int; public var exp: Int; public var star: Int
+    public var treasureBuff: Int = 0
+    public var refinements: [Refinement] = []
     public static func read(_ r: inout WireReader) throws -> Self {
-        // ITEM 1.1.10: 108 bytes; the first 40 bytes are the owned-item core.
-        var v = WireReader(try r.take(108))
+        // 108-byte baseline, plus 8 bytes per TreasureClientData refinement pair.
+        // The vector can be nonempty; consuming a fixed 108 bytes corrupts the next item.
+        var v = WireReader(try r.take(40))
         let id = try v.long(), config = try v.int(), owner = try v.long(), level = try v.byte(), count = try v.int(), position = try v.byte(), exp = try v.int()
         _ = try v.byte(); _ = try v.int(); _ = try v.byte(); let star = try v.int()
-        return Self(id: id, config: config, owner: owner, level: level, count: count, position: position, exp: exp, star: star)
+        _ = try r.take(4)
+        let treasureBuff = try r.int(), refinementCount = try r.count(max: 64)
+        var refinements: [Refinement] = []
+        for _ in 0..<refinementCount { refinements.append(Refinement(level: try r.int(), exp: try r.int())) }
+        _ = try r.take(56)
+        return Self(id: id, config: config, owner: owner, level: level, count: count, position: position, exp: exp, star: star, treasureBuff: treasureBuff, refinements: refinements)
     }
 }
 public struct MailAttachment { public let type: Int; public let count: Int; public let item: Int }

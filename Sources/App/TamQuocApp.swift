@@ -11,7 +11,11 @@ import SwiftUI
     var body: some View {
         NavigationView {
             Group {
-                if store.content == nil {
+                if store.uiSmokeScreen == "hero" {
+                    OriginalHeroView(uid: 9007199254740993)
+                } else if store.uiSmokeScreen == "item" {
+                    OriginalItemView(uid: 9007199254740994, heroID: 9007199254740993)
+                } else if store.content == nil {
                     VStack(spacing: 16) {
                         Text("Không nạp được tài nguyên game").font(.headline)
                         Text(store.error ?? "Kiểm tra bộ tài nguyên được đóng kèm bản build.")
@@ -28,7 +32,8 @@ import SwiftUI
         .statusBarHidden(true)
         .accentColor(.yellow).disabled(store.busy)
         .overlay { if store.busy { ProgressView().padding(22).background(.regularMaterial).cornerRadius(16) } }
-        .alert("Thông báo", isPresented: Binding(get: { store.error != nil || store.notice != nil }, set: { if !$0 { store.error = nil; store.notice = nil } })) {
+        .task { store.prepareUISmokeWorld() }
+        .alert("Thông báo", isPresented: Binding(get: { store.nativeFeedbackOwners == 0 && (store.error != nil || store.notice != nil) }, set: { if !$0, store.nativeFeedbackOwners == 0 { store.error = nil; store.notice = nil } })) {
             Button("Đóng") { store.error = nil; store.notice = nil }
         } message: { Text(store.error ?? store.notice ?? "") }
         .onChange(of: phase) { value in
@@ -108,26 +113,8 @@ import SwiftUI
 @MainActor struct HeroDetail: View {
     @EnvironmentObject var store: GameStore
     let hero: HeroDefinition
-    private var owned: [OwnedItem] { store.world?.items.filter { $0.config == hero.id } ?? [] }
     var body: some View {
-        List {
-            Section {
-                HStack { Spacer(); HeroArt(path: hero.body, size: 240); Spacer() }
-                Text(hero.name).font(.title2.bold()); Text("\(job(hero.job)) · \(quality(hero.quality))")
-                Text("Kỹ năng: \(store.content?.catalog.skillNames[String(hero.skill)] ?? (hero.skill == 0 ? "—" : String(hero.skill)))")
-            }
-            ForEach(owned) { item in
-                Section("Tướng sở hữu") {
-                    Text("Cấp \(item.level) · \(item.star) sao · Kinh nghiệm \(item.exp)")
-                    Text(item.position > 0 ? "Đang ở vị trí \(item.position)" : "Chưa vào đội hình")
-                    Menu("Xếp đội hình") {
-                        ForEach(store.availableSlots(for: item), id: \.self) { position in Button("Vị trí \(position)") { store.perform { try await store.useHero(item, position: position) } } }
-                    }
-                    NavigationLink("Luyện và trang bị") { OwnedHeroView(uid: item.id) }
-                }
-            }
-            if owned.isEmpty { Section { Text("Chưa sở hữu tướng này.").foregroundColor(.secondary) } }
-        }.navigationTitle(hero.name)
+        OriginalHeroView(uid: store.world?.items.first { $0.config == hero.id }?.id, definition: hero)
     }
 }
 @MainActor struct CampaignList: View {

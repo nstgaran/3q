@@ -30,64 +30,13 @@ import SwiftUI
 }
 
 @MainActor struct OwnedHeroView: View {
-    @EnvironmentObject var store: GameStore
     let uid: UInt64
-    private var hero: OwnedItem? { store.world?.items.first { $0.id == uid } }
-    private var equipment: [OwnedItem] { store.world?.items.filter { $0.owner == uid && store.content?.item($0.config)?.type == 1 } ?? [] }
-    var body: some View {
-        List {
-            if let hero {
-                Section {
-                    Text(store.content?.hero(hero.config)?.name ?? "Tướng").font(.title2.bold())
-                    Text("Cấp \(hero.level) · \(hero.star) sao · Kinh nghiệm \(hero.exp)")
-                }
-                Section("Luyện tướng") {
-                    ForEach([800, 801, 802], id: \.self) { tokenID in
-                        let amount = store.world?.items.filter { $0.config == tokenID }.reduce(0) { $0 + $1.count } ?? 0
-                        Button("Dùng 1 \(store.content?.itemName(tokenID) ?? "đạo cụ") · còn \(amount)") { store.perform { try await store.train(hero, tokenID: tokenID) } }.disabled(amount < 1)
-                    }
-                }
-                Section("Trang bị đang mặc") {
-                    ForEach(equipment) { item in NavigationLink(store.content?.itemName(item.config) ?? "Trang bị") { ItemDetailView(uid: item.id) } }
-                    if equipment.isEmpty { Text("Chưa có trang bị.").foregroundColor(.secondary) }
-                }
-                Section("Trang bị có thể thay") {
-                    ForEach((store.world?.items ?? []).filter { $0.owner != uid && store.content?.item($0.config)?.type == 1 }) { item in
-                        Button("Mặc \(store.content?.itemName(item.config) ?? "trang bị") · cấp \(item.level)") { store.perform { try await store.equip(item, hero: hero) } }
-                    }
-                }
-            } else { Text("Tướng không còn trong túi.") }
-        }.navigationTitle("Luyện và trang bị")
-    }
+    var body: some View { OriginalHeroView(uid: uid) }
 }
 
 @MainActor struct ItemDetailView: View {
-    @EnvironmentObject var store: GameStore
     let uid: UInt64
-    @State private var confirmStrengthen = false
-    private var item: OwnedItem? { store.world?.items.first { $0.id == uid } }
-    var body: some View {
-        List {
-            if let item {
-                let definition = store.content?.item(item.config)
-                Section {
-                    HStack { HeroArt(path: definition?.icon ?? "", size: 80); Text(definition?.name ?? "Vật phẩm").font(.title3.bold()) }
-                    Text(definition?.info ?? "")
-                    Text("Số lượng: \(item.count) · Cấp \(item.level)")
-                }
-                if definition?.type == 1 {
-                    Section("Trang bị") {
-                        if let owner = store.world?.items.first(where: { $0.id == item.owner }) { Text("Đang mặc: \(store.content?.hero(owner.config)?.name ?? "Tướng")"); Button("Tháo trang bị") { store.perform { try await store.unequip(item) } } }
-                        else { Text("Chưa có tướng mặc.") }
-                        if let cost = store.content?.upgradeCost(item) { Button("Cường hóa · \(cost) bạc") { confirmStrengthen = true }.disabled((store.world?.silver ?? 0) < cost) }
-                    }
-                }
-            } else { Text("Vật phẩm không còn trong túi.") }
-        }.navigationTitle("Vật phẩm")
-        .confirmationDialog("Cường hóa có thể thất bại và vẫn tiêu hao bạc.", isPresented: $confirmStrengthen, titleVisibility: .visible) {
-            if let item, let cost = store.content?.upgradeCost(item) { Button("Cường hóa · \(cost) bạc") { store.perform { try await store.strengthen(item) } } }
-        }
-    }
+    var body: some View { OriginalItemView(uid: uid) }
 }
 
 @MainActor struct AchievementView: View {

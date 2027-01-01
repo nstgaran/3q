@@ -79,9 +79,13 @@ final class GameContent {
     func hero(_ id: Int) -> HeroDefinition? { catalog.heroes.first { $0.id == id } }
     func itemName(_ id: Int) -> String { catalog.itemNames[String(id)] ?? "Vật phẩm \(id)" }
     func item(_ id: Int) -> ItemDefinition? { catalog.items.first { $0.id == id } }
+    func equipment(_ id: Int) -> EquipmentDefinition? { catalog.equipment.first { $0.id == id } }
+    func upgrade(_ item: OwnedItem) -> UpgradeDefinition? {
+        guard let definition = self.item(item.config), let equip = equipment(item.config) else { return nil }
+        return catalog.upgrades.first { $0.quality == definition.quality * 100 + equip.tier && $0.level == item.level && $0.rate > 0 }
+    }
     func shopItem(_ id: Int) -> ShopDefinition? { catalog.shopItems.first { $0.id == id } }
     func upgradeCost(_ item: OwnedItem) -> Int? {
-        guard let definition = self.item(item.config), let equip = catalog.equipment.first(where: { $0.id == item.config }), let upgrade = catalog.upgrades.first(where: { $0.quality == definition.quality * 100 + equip.tier && $0.level == item.level }), upgrade.rate > 0 else { return nil }
-        return upgrade.cost
+        upgrade(item)?.cost
     }
 }

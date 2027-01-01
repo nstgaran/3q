@@ -1,5 +1,11 @@
 # Tam Quốc Bùm Chíu — project iOS 1.1.10
 
+## Luồng tướng và trang bị
+
+Danh sách tướng mở đúng UID bản sao sở hữu vào `FightHeroDetail` và các khối chi tiết gốc. Có luồng chọn vị trí ra trận, xác nhận dùng một đạo cụ luyện, xem trang bị đang mặc/trong túi, mặc/tháo và cường hóa với giá/tỷ lệ lấy từ bảng hiện tại. Những thao tác này gọi giao thức VPS hiện có và đọc lại world; không tự thay cấp/chỉ số hoặc cấp vật phẩm ở client. Những chỉ số chiến đấu chưa có trong gói ITEM hiển thị `—`, không giữ số mẫu của CCBI. Bảo vật có vector tinh luyện được đọc theo độ dài thực thay vì cắt cố định108 byte.
+
+Kiểm tra mới gồm vector tinh luyện theo sau bởi vật phẩm/thư, và dữ liệu mẫu `hero-progression.bin` sinh bằng serializer server. Script chụp Simulator nạp dữ liệu mẫu này riêng vào `.app` Simulator, chặn mọi lệnh chơi game trong chế độ `--ui-smoke`; dữ liệu mẫu không được đóng vào IPA. Không coi ảnh kiểm tra là đã đăng nhập hoặc thay đổi tiến độ trên VPS. Các màn bang/cửa hàng bang, chiến dịch và điều khiển/kết quả chiến đấu vẫn cần chuyển tiếp.
+
 Màn vào game nạp nhóm nền `LoginBack` cùng CCBI; atlas đăng nhập Việt gốc được đóng kèm ở `Resources/GameContent/localized` với cặp plist/PNG riêng và SHA-256. Phần tài khoản dùng khung/nút/ô nhập từ APK, UIKit cung cấp bàn phím và nhập mật khẩu; không dùng Form iOS. Nhãn tự co theo chữ dùng anchor Cocos thay vì lấy căn trái của đoạn văn làm vị trí của cả nhãn. Hai workflow Codemagic và GitHub build thêm Simulator, chụp `entry.png` và `account.png` trong artifact để đối chiếu. Việc có mã này chưa chứng minh ảnh chạy đúng; xem kết quả build và ảnh chụp của đúng commit.
 
 Đã build thành công Simulator và IPA chưa ký bằng GitHub Actions cho commit `a95727a`, đồng thời chạy chụp hai cảnh sau khi SpriteKit báo dựng xong: [kết quả build và ảnh](https://github.com/nstgaran/3q/actions/runs/52784955956). Ảnh đã được xem trực tiếp để sửa kích thước nút. Nhãn server tiếp tục rút gọn thành `S2 · Bùm Chíu`, cỡ18 để chừa12 điểm trước ảnh “Chọn” (đo bằng font đóng kèm). Mười biển tên Việt được chép nguyên tệp từ hotupdate Android, giữ kích thước PNG và khóa SHA-256. Không coi kiểm tra hai màn này là đã xác minh chơi đầy đủ hoặc toàn bộ giao diện iOS tương đương APK.
