@@ -6,12 +6,14 @@ final class WireTests: XCTestCase {
     func testHeroEquipmentPreviewUsesSerializerFixture() throws {
         let schema = try JSONDecoder().decode(BaseSchema.self, from: fixture("base-schema.json"))
         let world = try GameWorld.read(fixture("hero-progression.bin"), schema: schema)
-        XCTAssertEqual(world.items.count, 3)
+        XCTAssertEqual(world.items.count, 4)
         XCTAssertEqual(world.items[0].id, 9007199254740993)
         XCTAssertEqual(world.items[1].owner, world.items[0].id)
         XCTAssertEqual(world.items[1].config, 111000)
         XCTAssertEqual(world.items[2].config, 800)
         XCTAssertEqual(world.items[2].count, 8)
+        XCTAssertEqual(world.items[3].config, world.items[0].config)
+        XCTAssertNotEqual(world.items[3].id, world.items[0].id)
         XCTAssertEqual(world.mail.first?.title, "Thư Việt")
     }
     func testRefinedTreasureDoesNotShiftFollowingItemOrMail() throws {

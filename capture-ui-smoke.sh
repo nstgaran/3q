@@ -13,7 +13,7 @@ xcrun simctl status_bar "$device" override --time '9:41' --batteryState charged 
 cp Tests/Fixtures/hero-progression.bin "$app/ui-smoke-world.bin"
 xcrun simctl install "$device" "$app"
 data="$(xcrun simctl get_app_container "$device" com.tamquocbumchiu.ios110 data)"
-for screen in entry account hero item; do
+for screen in entry account hero item training equipment-list formation; do
   ready="$data/Documents/ui-$screen-ready.json"
   rm -f "$ready"
   if [[ "$screen" != "entry" ]]; then

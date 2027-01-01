@@ -24,7 +24,7 @@ jobs:
         env:
           BUILD_SIMULATOR: '1'
         run: bash build-unsigned.sh
-      - name: Capture entry and account screens
+      - name: Capture original UI flows
         run: bash capture-ui-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()

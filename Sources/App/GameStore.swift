@@ -40,6 +40,7 @@ import SwiftUI
         guard arguments.contains("--ui-smoke") else { return nil }
         if arguments.contains("--show-hero") { return "hero" }
         if arguments.contains("--show-item") { return "item" }
+        for screen in ["training", "equipment-list", "formation"] where arguments.contains("--show-" + screen) { return screen }
         return nil
     }
     func prepareUISmokeWorld() {

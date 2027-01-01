@@ -131,7 +131,7 @@ private struct CCBDocument: Decodable {
     func reportUISmokeReady(_ screen: String) {
         guard !smokeReported, ProcessInfo.processInfo.arguments.contains("--ui-smoke") else { return }
         let arguments = ProcessInfo.processInfo.arguments
-        let expected = arguments.contains("--show-hero") ? "hero" : arguments.contains("--show-item") ? "item" : arguments.contains("--show-account") ? "account" : "entry"
+        let expected = ["hero", "item", "training", "equipment-list", "formation", "account"].first { arguments.contains("--show-" + $0) } ?? "entry"
         guard screen == expected, let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

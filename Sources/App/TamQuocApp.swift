@@ -15,6 +15,8 @@ import SwiftUI
                     OriginalHeroView(uid: 9007199254740993)
                 } else if store.uiSmokeScreen == "item" {
                     OriginalItemView(uid: 9007199254740994, heroID: 9007199254740993)
+                } else if let screen = store.uiSmokeScreen {
+                    OriginalHeroPickerPreview(screen: screen)
                 } else if store.content == nil {
                     VStack(spacing: 16) {
                         Text("Không nạp được tài nguyên game").font(.headline)

@@ -73,6 +73,7 @@ private struct GameDecision {
         guard let viewport = bindings["wjxiangqing"]?.childNode(withName: "ccbContent") else { return }
         let header = load("UI/FightHeroDetail1.ccb", into: viewport); header?.position.y = 255
         hide(["HeroProIcon", "heroexp2", "canjuexingbutton", "cantransformbutton", "canbreakbutton", "HeroFlyingOk", "canHeroFlying", "qianli", "NodeBtnEffect"] + (1...5).map { "xx\($0)" })
+        for index in 1...5 { bindings["xx\(index)"]?.isHidden = index > (item?.star ?? 0) }
         updateLabels(["heroname": hero.name, "heropro": [0: "Cung thủ", 1: "Pháp sư", 2: "Quân sư", 3: "Pháo thủ"][hero.job] ?? "Tướng",
                       "herolevel": item.map { String($0.level) } ?? "—", "heroexp1": item.map { "\($0.exp) KN" } ?? "—",
                       "herozhanli": "—", "heroattack": "—", "herohp": "—", "herospeed": "—", "herodefand": "—", "herozizhi": "—"])
@@ -230,6 +231,7 @@ private struct GameDecision {
             setImage("ItemIcon", path: definition?.icon ?? "", box: CGSize(width: 95, height: 95)); ready = true; return
         }
         _ = load("UI/WeaponInfo.ccb")
+        addCaption("Trang bị", at: CGPoint(x: 240, y: 615), size: 22)
         hide(["shengxing"])
         enumerateChildNodes(withName: "//*") { node, _ in
             if let label = node as? SKLabelNode {
@@ -241,13 +243,16 @@ private struct GameDecision {
         if let viewport = bindings["list"]?.childNode(withName: "ccbContent") {
             let header = load("UI/WeaponInfoDetail1.ccb", into: viewport); header?.position.y = 125
             hide(["miPromote", "miPlatina", "duanzao", "miOrange", "miRed", "close", "spPromotion", "lqianghua", "duanzaoTXT", "lblOrange", "lblRed"] + (1...5).map { "star\($0)b" })
-            updateLabels(["equipName": content.itemName(item.config), "equipLv": String(item.level), "equipAttrName": "Cơ bản",
-                          "equipAttrValue": String(equipment.value), "Name_perStrength": "Bạc cần", "Value_perStrength": content.upgradeCost(item).map(String.init) ?? "—",
+            for index in 1...5 { bindings["star\(index)b"]?.isHidden = index > item.star }
+            updateLabels(["equipName": content.itemName(item.config), "equipLv": String(item.level), "equipAttrName": "Gốc",
+                          "equipAttrValue": String(equipment.value), "Name_perStrength": "Phí", "Value_perStrength": content.upgradeCost(item).map(String.init) ?? "—",
                           "pinjieName": "Bậc", "pinjieValue": String(equipment.tier)])
             setImage("equipBigIcon", path: definition?.icon ?? "", box: CGSize(width: 130, height: 130))
             _ = load("UI/WeaponInfoDetail2.ccb", into: viewport)
             let owner = world?.items.first { $0.id == item.owner }.flatMap { content.hero($0.config)?.name }
-            updateLabels(["words": (definition?.info ?? "") + "\n" + (owner.map { "Đang mặc: \($0)" } ?? "Trong túi")])
+            let cost = content.upgradeCost(item)
+            let price = cost.map { "Cường hóa: \($0) bạc · \(Int(content.upgrade(item)?.rate ?? 0))%" } ?? "Chưa thể cường hóa"
+            updateLabels(["words": (definition?.info ?? "") + "\n" + (owner.map { "Đang mặc: \($0)" } ?? "Trong túi") + "\n" + price])
         }
         bindings = controls
         setControlTitle("qianghua", "Cường hóa"); setControlTitle("xiexia", "Tháo"); setControlTitle("genghuan", "Mặc")
@@ -256,7 +261,6 @@ private struct GameDecision {
         bindings["genghuan"]?.isHidden = heroID == nil || item.owner != 0
         let cost = content.upgradeCost(item)
         bindings["qianghua"]?.alpha = cost != nil && (world?.silver ?? 0) >= (cost ?? 0) ? 1 : 0.4
-        addCaption(cost.map { "Cường hóa: \($0) bạc · \(Int(content.upgrade(item)?.rate ?? 0))%" } ?? "Chưa thể cường hóa", at: CGPoint(x: 240, y: 125), size: 18)
         ready = true
     }
 }
@@ -308,6 +312,15 @@ private struct GameDecision {
         let view = SKView(); view.allowsTransparency = true; view.backgroundColor = .clear; view.presentScene(scene); return view
     }
     func updateUIView(_ view: SKView, context: Context) { if view.scene !== scene { view.presentScene(scene) } }
+}
+
+/// Routed only by the explicit, offline UI-smoke launch arguments.
+@MainActor struct OriginalHeroPickerPreview: View {
+    let screen: String
+    var body: some View {
+        HeroActionPicker(heroID: 9007199254740993,
+                         kind: screen == "training" ? .train : screen == "formation" ? .formation : .equipment)
+    }
 }
 
 @MainActor extension OriginalScene {

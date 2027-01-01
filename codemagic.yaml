@@ -24,7 +24,7 @@ workflows:
           set -euo pipefail
           xcodebuild -version
           bash build-unsigned.sh
-      - name: Capture original entry and account UI
+      - name: Capture original UI flows
         script: bash capture-ui-smoke.sh
     artifacts:
       - build-simulator/Build/Products/Debug-iphonesimulator/*.app
@@ -58,7 +58,7 @@ workflows:
           set -euo pipefail
           xcodebuild -version
           bash build-unsigned.sh
-      - name: Capture original entry and account UI
+      - name: Capture original UI flows
         script: bash capture-ui-smoke.sh
     artifacts:
       - build-simulator/Build/Products/Debug-iphonesimulator/*.app

@@ -545,9 +545,9 @@ struct OriginalCollectionRow: Equatable {
     func updateUIView(_ view: SKView, context: Context) {
         guard let scene = view.scene as? OriginalCollectionScene else { return }
         scene.action = action
+        scene.setSelectionTitle(selectionTitle)
         scene.populate(rows: rows, silver: silver, gems: gems)
         scene.updateLabels(labels)
-        scene.setSelectionTitle(selectionTitle)
     }
 }
 
@@ -570,6 +570,13 @@ struct OriginalCollectionRow: Equatable {
     }
 
     required init?(coder: NSCoder) { fatalError("Use content initializer") }
+
+    override func didFinishUpdate() {
+        guard pendingSelectionTitle != nil, viewportHeight > 0, previousRows != nil else { return }
+        for screen in ["training", "equipment-list", "formation"] where ProcessInfo.processInfo.arguments.contains("--show-" + screen) {
+            reportUISmokeReady(screen)
+        }
+    }
 
     override func didMove(to view: SKView) {
         guard children.isEmpty else { return }
@@ -625,6 +632,11 @@ struct OriginalCollectionRow: Equatable {
                                     y: viewportHeight - CGFloat(index / columns + 1) * row.height)
             totalHeight = CGFloat(index / columns + 1) * row.height
             updateLabels(row.labels)
+            cell.enumerateChildNodes(withName: "//*") { node, _ in
+                if let label = node as? SKLabelNode, label.text == "详情" {
+                    label.text = self.pendingSelectionTitle == nil ? "Xem" : "Chọn"
+                }
+            }
             for (name, text) in row.labels where name.contains("/") {
                 (rowBinding(name)?.childNode(withName: "text") as? SKLabelNode)?.text = text
             }
